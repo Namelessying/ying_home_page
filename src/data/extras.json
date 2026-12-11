@@ -1,0 +1,74 @@
+{
+  "subpages": [
+    {
+      "id": "matchbox",
+      "title": "我的赛博火柴盒",
+      "desc": "收藏与点亮日常灵感碎片的小角落，本次改版新挂出入口。",
+      "url": "/matchbox/",
+      "wide": true,
+      "isNew": true
+    },
+    {
+      "id": "messageboard",
+      "kicker": "GUESTBOOK",
+      "ink": "#147a7a",
+      "route": "/messageboard/",
+      "title": "留言板",
+      "desc": "留下想法、建议或一句问候",
+      "url": "/messageboard/"
+    },
+    {
+      "id": "annual_report",
+      "kicker": "ARCHIVE",
+      "ink": "#4f46e5",
+      "route": "/annual_report/",
+      "title": "2025年度总结",
+      "desc": "编织回顾一年的纪念页",
+      "url": "/annual_report/"
+    },
+    {
+      "id": "smallpig",
+      "kicker": "MINI APP",
+      "ink": "#db2777",
+      "route": "/smallpig/",
+      "title": "猪猪认证Pro",
+      "desc": "看看谁是AI小猪=w=",
+      "url": "/smallpig/"
+    },
+    {
+      "id": "sponsor",
+      "kicker": "SUPPORT",
+      "ink": "#d97706",
+      "route": "/sponsor/",
+      "title": "赞助支持",
+      "desc": "感谢每一位支持创作的朋友",
+      "url": "/sponsor/"
+    }
+  ],
+  "shelves": [
+    {
+      "id": "notion",
+      "title": "Notion公开档案",
+      "badge": "NOTION · 03",
+      "badgeInk": "#4338ca",
+      "badgeBg": "#e0e7ff",
+      "items": [
+        { "title": "好友链接", "sub": "朋友们的博客与个人网站列表", "url": "https://fancy-twine-71b.notion.site/yingfriends" },
+        { "title": "学习笔记", "sub": "《应用统计》等个人整理知识库", "url": "https://fancy-twine-71b.notion.site/namelessyingknowledge" },
+        { "title": "散漫想法", "sub": "闲暇之余写下的零散故事集", "url": "https://fancy-twine-71b.notion.site/yingdream" }
+      ]
+    },
+    {
+      "id": "macos",
+      "title": "GitHub开源macOS小工具",
+      "badge": "macOS · OSS",
+      "badgeInk": "",
+      "badgeBg": "",
+      "items": [
+        { "title": "DockZoom", "sub": "Dock缩放与最小化增强，支持悬停预览与摇窗聚焦", "url": "https://github.com/Namelessying/DockZoom" },
+        { "title": "inputlock_nameless", "sub": "极简状态栏工具，一键锁定当前输入法告别误切换", "url": "https://github.com/Namelessying/inputlock_nameless" },
+        { "title": "squirrel-smart-input", "sub": "鼠须管隐私优先智能配置：本地学习与超级简拼", "url": "https://github.com/Namelessying/squirrel-smart-input" }
+      ]
+    }
+  ]
+}

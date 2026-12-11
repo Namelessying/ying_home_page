@@ -1,0 +1,52 @@
+{
+  "bilibiliUid": "432231153",
+  "masterpieces": [
+    {
+      "bvid": "BV1YbmZBvEGT",
+      "badge": "01 / FEATURED",
+      "badgeInk": "#147a7a",
+      "title": "和宇宙第一可爱米库一起♫MusicMusic♪♬~",
+      "caption": "とあ / 初音ミク《Music Music》暗调光影渲染新作，历时打磨的可爱创新老歌重制。",
+      "img": "/img/mmd/BV1YbmZBvEGT.webp",
+      "url": "https://www.bilibili.com/video/BV1YbmZBvEGT/"
+    },
+    {
+      "bvid": "BV1XDWbz5EM2",
+      "badge": "02 / FEATURED",
+      "badgeInk": "#be185d",
+      "title": "如果能有5000播放就好了",
+      "caption": "Sour式镜音铃（Rin）《だいあるのーと》倾心渲染，献给最喜欢的Rin酱。",
+      "img": "/img/mmd/BV1XDWbz5EM2.webp",
+      "url": "https://www.bilibili.com/video/BV1XDWbz5EM2/"
+    },
+    {
+      "bvid": "BV15NVhztEqb",
+      "badge": "03 / FEATURED",
+      "badgeInk": "#0369a1",
+      "title": "[熊子 MMD]迷失在那朦胧不清魔法乱炖的甜蜜梦境中",
+      "caption": "历时两个月倾心制作，Overdose串烧 × 奶油熊子炖菜模型配布纪念作。",
+      "img": "/img/mmd/BV15NVhztEqb.webp",
+      "url": "https://www.bilibili.com/video/BV15NVhztEqb/"
+    }
+  ],
+  "creatorLinks": [
+    {
+      "id": "space",
+      "title": "B站主页全部作品",
+      "sub": "space.bilibili.com/432231153",
+      "url": "https://space.bilibili.com/432231153"
+    },
+    {
+      "id": "tutorial",
+      "title": "MMD渲染基础教程",
+      "sub": "面向新手的渲染入门笔记",
+      "url": "https://www.bilibili.com/opus/810409115569356817"
+    },
+    {
+      "id": "workshop",
+      "title": "B站工房代渲染下单",
+      "sub": "欢迎约稿与代渲染MMD",
+      "url": "https://gf.bilibili.com/item/detail/1108977111"
+    }
+  ]
+}

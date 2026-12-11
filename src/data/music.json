@@ -1,0 +1,78 @@
+{
+  "localTracks": [
+    { "title": "羽根", "artist": "折戸伸治", "url": "/music/hane.mp3", "source": "本地" },
+    { "title": "Memories", "artist": "Wonder-K", "url": "/music/memories.mp3", "source": "本地" },
+    { "title": "Sea You Next", "artist": "麻枝准", "url": "/music/sea-you-next.mp3", "source": "本地" }
+  ],
+  "netease": {
+    "playlistId": "8807017065",
+    "apiUrl": "https://api.i-meto.com/meting/api?server=netease&type=playlist&id=8807017065",
+    "timeoutMs": 5000
+  },
+  "fontPresets": [
+    {
+      "id": "outfit",
+      "name": "Outfit",
+      "sub": "01 清爽圆润",
+      "sample": "23:59 · MIKU",
+      "display": "\"Outfit\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    {
+      "id": "oxanium",
+      "name": "Oxanium",
+      "sub": "02 二次元机能HUD",
+      "sample": "23:59 · MIKU",
+      "display": "\"Oxanium\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    {
+      "id": "space",
+      "name": "Space Grotesk",
+      "sub": "03 几何先锋",
+      "sample": "23:59 · MIKU",
+      "display": "\"Space Grotesk\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    {
+      "id": "rajdhani",
+      "name": "Rajdhani",
+      "sub": "04 赛博修长电子表",
+      "sample": "23:59 · MIKU",
+      "display": "\"Rajdhani\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    {
+      "id": "sora",
+      "name": "Sora",
+      "sub": "05 现代极简高级感",
+      "sample": "23:59 · MIKU",
+      "display": "\"Sora\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    {
+      "id": "jakarta",
+      "name": "Plus Jakarta Sans",
+      "sub": "默认 · 精致杂志",
+      "sample": "23:59 · MIKU",
+      "display": "\"Plus Jakarta Sans\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    {
+      "id": "quicksand",
+      "name": "Quicksand",
+      "sub": "07 软萌柔和圆体",
+      "sample": "23:59 · MIKU",
+      "display": "\"Quicksand\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    {
+      "id": "orbitron",
+      "name": "Orbitron",
+      "sub": "08 硬核未来科幻",
+      "sample": "23:59 · 01",
+      "display": "\"Orbitron\", -apple-system, BlinkMacSystemFont, \"PingFang SC\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
+    }
+  ]
+}
