@@ -1,0 +1,86 @@
+[
+  {
+    "id": "shotsuke",
+    "name": "Shotsuke",
+    "url": "https://shotsuke.github.io/",
+    "host": "shotsuke.github.io",
+    "category": "blog",
+    "tag": "个人博客",
+    "sign": "写下学习、故事，以及那些不想被时间带走的事。",
+    "avatar": "./avatars/shotsuke.jpg",
+    "accent": "#147a7a",
+    "tint": "#e6f6f5"
+  },
+  {
+    "id": "1885634",
+    "name": "Areazi_",
+    "url": "https://space.bilibili.com/1885634",
+    "host": "UID 1885634",
+    "category": "bilibili",
+    "tag": "B站主页",
+    "sign": "流れる星に愿う，この想い届くその日まで  Q群：258283174 欢迎来玩！",
+    "avatar": "./avatars/1885634.jpg",
+    "accent": "#0284c7",
+    "tint": "#e6f4fe"
+  },
+  {
+    "id": "364698910",
+    "name": "生吃猫猫呀",
+    "url": "https://space.bilibili.com/364698910",
+    "host": "UID 364698910",
+    "category": "bilibili",
+    "tag": "B站主页",
+    "sign": "累死我了",
+    "avatar": "./avatars/364698910.jpg",
+    "accent": "#d97706",
+    "tint": "#fef4e4"
+  },
+  {
+    "id": "591410822",
+    "name": "天翼羽落",
+    "url": "https://space.bilibili.com/591410822",
+    "host": "UID 591410822",
+    "category": "bilibili",
+    "tag": "MMD创作者",
+    "sign": "我要成为mmd高手",
+    "avatar": "./avatars/591410822.jpg",
+    "accent": "#4f46e5",
+    "tint": "#eef0ff"
+  },
+  {
+    "id": "318918142",
+    "name": "绘黎-DrEaRy",
+    "url": "https://space.bilibili.com/318918142",
+    "host": "UID 318918142",
+    "category": "bilibili",
+    "tag": "MMD创作者",
+    "sign": "DMT成员兼MSS副社长｜这里是绘黎，想把自己喜欢的事物通过视频分享给大家",
+    "avatar": "./avatars/318918142.jpg",
+    "accent": "#db2777",
+    "tint": "#fcebf4"
+  },
+  {
+    "id": "4601667",
+    "name": "穂下Minolvlostar",
+    "url": "https://space.bilibili.com/4601667",
+    "host": "UID 4601667",
+    "category": "bilibili",
+    "tag": "B站主页",
+    "sign": "你们喜欢就好啦",
+    "avatar": "./avatars/4601667.jpg",
+    "accent": "#059669",
+    "tint": "#e8faf2"
+  },
+  {
+    "id": "201778236",
+    "name": "Teriri-砂糖",
+    "url": "https://space.bilibili.com/201778236",
+    "host": "UID 201778236",
+    "category": "bilibili",
+    "tag": "模型作者",
+    "sign": "Tsatou式作者 // 我喜欢你喵",
+    "avatar": "./avatars/201778236.jpg",
+    "accent": "#e11d48",
+    "tint": "#ffedf0"
+  }
+]

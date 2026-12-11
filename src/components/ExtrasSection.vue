@@ -121,7 +121,7 @@
           <div class="shelf-visual-strip" aria-hidden="true">
             <template v-if="shelf.id === 'notion'">
               <div class="notion-pages">
-                <span class="mini-page">FRIENDS</span>
+                <span class="mini-page is-friends-page">FRIENDS</span>
                 <span class="mini-page">NOTES</span>
                 <span class="mini-page">DREAMS</span>
               </div>
@@ -145,15 +145,22 @@
               v-for="item in shelf.items"
               :key="item.title"
               class="shelf-link has-swap"
+              :class="{ 'is-friends': item.highlight === 'friends' }"
               :href="item.url"
-              target="_blank"
-              rel="noopener noreferrer"
+              :target="item.internal ? undefined : '_blank'"
+              :rel="item.internal ? undefined : 'noopener noreferrer'"
             >
               <div class="shelf-main">
-                <div class="shelf-name">{{ item.title }}</div>
+                <div class="shelf-name-row">
+                  <span class="shelf-name">{{ item.title }}</span>
+                  <span v-if="item.highlight === 'friends'" class="friends-chip">友链 · 07</span>
+                </div>
                 <div class="shelf-sub">{{ item.sub }}</div>
               </div>
-              <span class="swap-arrow" aria-hidden="true"><span>↗</span><span>↗</span></span>
+              <span class="swap-arrow" :class="{ 'is-right': item.internal }" aria-hidden="true">
+                <span>{{ item.internal ? '→' : '↗' }}</span>
+                <span>{{ item.internal ? '→' : '↗' }}</span>
+              </span>
             </a>
           </div>
         </div>

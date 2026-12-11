@@ -13,10 +13,12 @@
 ### 横向关于我、多色能力面板与网站列表
 ![关于我与能力面板预览](docs/preview/about-skills.jpg)
 
-### 1+2影院感MMD展映与彩蛋工具台
-| MMD展映与B站自动同步 | 彩蛋小页、Notion档案与macOS工具 |
+### 1+2影院感MMD展映、彩蛋工具台与站内好友链接页
+| MMD展映与B站自动同步 | 彩蛋小页、友链入口与macOS工具 |
 | :---: | :---: |
 | ![MMD展映预览](docs/preview/mmd-cinema.jpg) | ![彩蛋与工具台预览](docs/preview/extras-desk.jpg) |
+
+![站内专属好友链接页预览](docs/preview/friends-page.jpg)
 
 ---
 
@@ -48,6 +50,7 @@ ying_home_page/
 │   ├── img/                   # 唯一保留背景、代表作WebP封面、小看板与图标资源
 │   ├── music/                 # 本地3首轻音乐MP3存放目录
 │   ├── data/                  # B站最新投稿JSON快照与本地封面缓存
+│   ├── friends/               # 站内专属好友链接页（friends.json数据驱动 + 本地头像缓存）
 │   ├── kth/                   # 既有静态子页（完整保留）
 │   ├── pineapple/             # 既有静态子页（完整保留）
 │   ├── matchbox/              # 既有静态子页（完整保留）
@@ -114,6 +117,7 @@ npm run sync:bilibili
 - 新增/调整子站卡片：`src/data/sites.json`
 - 更换3部MMD代表作：`src/data/mmd.json`
 - 维护小页、Notion档案与开源项目：`src/data/extras.json`
+- 增删站内好友链接：`public/friends/friends.json`（头像存放在`public/friends/avatars/`）
 
 ### 旧版备份说明
 本次重构前已在Git中保留完整旧版快照：

@@ -48,12 +48,12 @@
   "shelves": [
     {
       "id": "notion",
-      "title": "Notion公开档案",
-      "badge": "NOTION · 03",
+      "title": "友链与公开档案",
+      "badge": "FRIENDS · NOTION",
       "badgeInk": "#4338ca",
       "badgeBg": "#e0e7ff",
       "items": [
-        { "title": "好友链接", "sub": "朋友们的博客与个人网站列表", "url": "https://fancy-twine-71b.notion.site/yingfriends" },
+        { "title": "好友链接", "sub": "7位伙伴的博客与B站创作主页（站内专属页）", "url": "/friends/", "highlight": "friends", "internal": true },
         { "title": "学习笔记", "sub": "《应用统计》等个人整理知识库", "url": "https://fancy-twine-71b.notion.site/namelessyingknowledge" },
         { "title": "散漫想法", "sub": "闲暇之余写下的零散故事集", "url": "https://fancy-twine-71b.notion.site/yingdream" }
       ]

@@ -1439,6 +1439,7 @@ body.is-clear .restore-pill { opacity: 1; pointer-events: auto; transform: trans
   box-shadow: 0 3px 8px rgba(15, 23, 42, 0.05);
   animation: pageBob 3.6s ease-in-out infinite;
 }
+.mini-page.is-friends-page { color: #be185d; background: #fff5f9; border-color: rgba(219, 39, 119, 0.24); }
 .mini-page:nth-child(2) { animation-delay: 0.6s; color: var(--teal); border-color: rgba(31, 138, 138, 0.2); }
 .mini-page:nth-child(3) { animation-delay: 1.2s; }
 @keyframes pageBob { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-3px); } }
@@ -1479,6 +1480,30 @@ body.is-clear .restore-pill { opacity: 1; pointer-events: auto; transform: trans
 .shelf-list { display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: space-between; }
 .shelf-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; border-radius: 13px; background: #f6f9fc; border: 1px solid transparent; transition: background 0.18s ease, border-color 0.18s ease, transform 0.26s var(--ease-spring), box-shadow 0.2s ease; }
 .shelf-link:hover { background: #ffffff; border-color: var(--teal-line); transform: translateX(5px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06); }
+.shelf-link.is-friends {
+  background: linear-gradient(120deg, #fff1f7 0%, #fcebf4 58%, #fff6ec 100%);
+  border-color: rgba(219, 39, 119, 0.22);
+}
+.shelf-link.is-friends:hover {
+  background: linear-gradient(120deg, #ffe9f3 0%, #fbe2f0 58%, #fff1e0 100%);
+  border-color: rgba(219, 39, 119, 0.45);
+  box-shadow: 0 8px 20px rgba(219, 39, 119, 0.12);
+}
+.shelf-link.is-friends .shelf-name { color: #be185d; }
+.shelf-link.is-friends .shelf-sub { color: #9d174d; opacity: 0.78; }
+.shelf-link.is-friends .swap-arrow { color: #db2777; }
+.shelf-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.friends-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #ec4899, #db2777);
+  box-shadow: 0 2px 8px rgba(219, 39, 119, 0.24);
+}
 .shelf-main { min-width: 0; flex: 1; }
 .shelf-name { font-size: 14px; font-weight: 700; color: var(--ink); }
 .shelf-sub { margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--ink-muted); }
