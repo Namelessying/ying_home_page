@@ -56,7 +56,7 @@ ying_home_page/
 │   ├── matchbox/              # 既有静态子页（完整保留）
 │   ├── sponsor/               # 既有静态子页（完整保留）
 │   ├── secret/                # 隐藏彩蛋静态子页（完整保留）
-│   ├── messageboard/          # 既有静态子页（完整保留）
+│   ├── messageboard/          # 留言板（接入Giscus + GitHub Discussions永久存储）
 │   ├── annual_report/         # 既有静态子页（完整保留）
 │   └── smallpig/              # 既有静态子页（完整保留）
 └── src/
