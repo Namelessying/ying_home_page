@@ -1,0 +1,63 @@
+{
+  "aiSites": [
+    {
+      "id": "aidaily",
+      "name": "AI Daily｜AI今日日报",
+      "desc": "每日全球AI资讯与一线模型动态聚合看板，打开即览当日重点。",
+      "url": "https://aidaily.namelessying.xin",
+      "host": "aidaily.namelessying.xin",
+      "kicker": "DAILY BRIEFING",
+      "meta": "AUTO DIGEST",
+      "accent": "",
+      "border": "",
+      "dot": ""
+    },
+    {
+      "id": "timeline",
+      "name": "2022-2026 AI旗舰模型发布时间轴",
+      "desc": "按时间脉络梳理国内外旗舰大模型发布节点、代际演进与能力跃迁。",
+      "url": "https://timeline.namelessying.xin",
+      "host": "timeline.namelessying.xin",
+      "kicker": "MODEL ARCHIVE",
+      "meta": "2022 — 2026",
+      "accent": "#0284c7",
+      "border": "rgba(2,132,199,0.22)",
+      "dot": "#38bdf8"
+    },
+    {
+      "id": "clarity",
+      "name": "清晰度+AI超分·图片调节台",
+      "desc": "浏览器本地WebGPU驱动的Real-ESRGAN动漫无损超分与画质精调台。",
+      "url": "https://clarity.namelessying.xin",
+      "host": "clarity.namelessying.xin",
+      "kicker": "WEBGPU LOCAL",
+      "meta": "REAL-ESRGAN",
+      "accent": "",
+      "border": "",
+      "dot": ""
+    },
+    {
+      "id": "quote",
+      "name": "报价归一·QuoteMerge",
+      "desc": "面向多供应商Excel/CSV报价表的字段清洗、规格归一与快速比价。",
+      "url": "https://quote.namelessying.xin",
+      "host": "quote.namelessying.xin",
+      "kicker": "DATA MERGE",
+      "meta": "MULTI-SHEET",
+      "accent": "#4f46e5",
+      "border": "rgba(79,70,229,0.22)",
+      "dot": "#818cf8"
+    }
+  ],
+  "argMystery": {
+    "id": "pineapple",
+    "caseTitle": "PINEAPPLE OS · CASE #04",
+    "recLabel": "REC · 未解档案",
+    "kicker": "INTERACTIVE MYSTERY · 互动解谜",
+    "name": "菠萝系统·林默的失踪记录",
+    "desc": "登录这台被遗留在桌面上的旧电脑，在本地文件、加密便签与未发送草稿的交叉线索中还原林默的最后去向。据说解开这台电脑里的秘密，还会指向一个意想不到的入口……",
+    "url": "https://pineapple.namelessying.xin",
+    "host": "pineapple.namelessying.xin",
+    "cta": "进入加密桌面"
+  }
+}

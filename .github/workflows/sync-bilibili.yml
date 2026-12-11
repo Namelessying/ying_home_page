@@ -1,0 +1,45 @@
+name: Sync Bilibili Latest MMD
+
+on:
+  schedule:
+    # Daily at 02:30 UTC (10:30 Beijing Time)
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sync latest MMD uploads from Bilibili
+        run: node scripts/sync-bilibili.mjs
+
+      - name: Commit snapshot only if changed
+        run: |
+          if [ -n "$(git status --porcelain public/data)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/data
+            git commit -m "chore(data): sync latest Bilibili MMD uploads"
+            git push
+          else
+            echo "No Bilibili changes detected."
+          fi
+
+      - name: Keep scheduled workflow active (anti-60-day disable)
+        uses: gautamkrishnar/keepalive-workflow@v2
+        with:
+          committer_username: "github-actions[bot]"
+          committer_email: "41898282+github-actions[bot]@users.noreply.github.com"
+          commit_message: "chore(ci): keep scheduled workflow active"
+          time_elapsed: 50

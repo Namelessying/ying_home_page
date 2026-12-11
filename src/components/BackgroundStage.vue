@@ -1,0 +1,166 @@
+<template>
+  <div class="bg-stage" aria-hidden="true">
+    <img
+      class="bg-media bg-poster"
+      src="/img/wallpaper/dynamic/鸦江老师miku01/poster.jpg"
+      alt=""
+    />
+    <video
+      ref="videoRef"
+      class="bg-media bg-video"
+      :class="{ 'is-ready': videoReady }"
+      autoplay
+      loop
+      muted
+      playsinline
+      preload="metadata"
+    >
+      <source
+        src="/img/wallpaper/dynamic/鸦江老师miku01/miku01.webm"
+        type="video/webm"
+      />
+    </video>
+    <img
+      class="bg-media bg-mobile"
+      src="/img/wallpaper/static-mobile/0001/image.webp"
+      alt=""
+    />
+  </div>
+
+  <div
+    v-if="!reducedMotion"
+    ref="motesRef"
+    class="motes-layer"
+    aria-hidden="true"
+  >
+    <span
+      v-for="(m, idx) in motes"
+      :key="'m-' + idx"
+      :class="m.type"
+      :style="{
+        left: `${m.left}%`,
+        top: `${m.top}%`,
+        width: `${m.size}px`,
+        height: `${m.size}px`,
+        '--dur': `${m.dur}s`,
+        '--delay': `${m.delay}s`,
+        '--dx': m.dx
+      }"
+    ></span>
+    <span
+      v-for="(n, idx) in notes"
+      :key="'n-' + idx"
+      class="mote-note"
+      :style="{
+        left: `${n.left}%`,
+        top: `${n.top}%`,
+        '--dur': `${n.dur}s`,
+        '--delay': `${n.delay}s`,
+        '--dx': n.dx
+      }"
+    >{{ n.ch }}</span>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+
+const videoRef = ref(null)
+const motesRef = ref(null)
+const videoReady = ref(false)
+const reducedMotion = ref(false)
+
+const motes = [
+  { type: 'mote', left: 8, top: 84, size: 7, dur: 14, delay: 0, dx: '26px' },
+  { type: 'mote is-cyan', left: 22, top: 92, size: 10, dur: 18, delay: -4, dx: '-20px' },
+  { type: 'mote is-petal', left: 16, top: 10, size: 10, dur: 15, delay: -2, dx: '44px' },
+  { type: 'mote is-petal', left: 74, top: 8, size: 9, dur: 17, delay: -7, dx: '-38px' },
+  { type: 'mote is-cyan', left: 62, top: 88, size: 8, dur: 15, delay: -10, dx: '22px' },
+  { type: 'mote', left: 86, top: 90, size: 9, dur: 16, delay: -6, dx: '-24px' }
+]
+
+const notes = [
+  { ch: '♪', left: 14, top: 86, dur: 16, delay: -3, dx: '28px' },
+  { ch: '♫', left: 82, top: 84, dur: 19, delay: -9, dx: '-30px' },
+  { ch: '♪', left: 48, top: 92, dur: 17, delay: -12, dx: '20px' }
+]
+
+const SPARK_CHARS = ['✦', '♪', '✧', '⋆']
+const SPARK_COLORS = ['#39c5bb', '#0284c7', '#f59e0b', '#db2777']
+
+let mobileMQ = null
+
+function isSlowConnection() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection
+  if (!conn) return false
+  return Boolean(conn.saveData) || ['slow-2g', '2g', '3g'].includes(conn.effectiveType)
+}
+
+function syncBgPlayback() {
+  const video = videoRef.value
+  if (!video) return
+  const shouldDisable = (mobileMQ && mobileMQ.matches) || reducedMotion.value || isSlowConnection()
+  if (document.hidden || shouldDisable) {
+    video.pause()
+    if (shouldDisable) videoReady.value = false
+    return
+  }
+  const markReady = () => {
+    videoReady.value = true
+  }
+  if (video.readyState >= 3) {
+    markReady()
+  } else {
+    video.addEventListener('canplay', markReady, { once: true })
+    video.addEventListener('loadeddata', markReady, { once: true })
+  }
+  video.play().catch(() => {})
+}
+
+function onMouseMove(e) {
+  if (!motesRef.value) return
+  const px = (e.clientX / window.innerWidth - 0.5) * -18
+  const py = (e.clientY / window.innerHeight - 0.5) * -14
+  motesRef.value.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`
+}
+
+function onClickSpark(e) {
+  if (e.target.closest('input, label, .popover, .mascot-hide-btn, .mascot-restore-tab, .lightbox-dialog')) return
+  if (window.getSelection && window.getSelection().toString()) return
+  for (let i = 0; i < 4; i++) {
+    const sp = document.createElement('span')
+    sp.className = 'click-spark'
+    sp.textContent = SPARK_CHARS[i % SPARK_CHARS.length]
+    const angle = (Math.PI * 2 * i) / 4 + (Math.random() * 0.45 - 0.22)
+    const dist = 22 + Math.random() * 18
+    sp.style.left = `${e.clientX}px`
+    sp.style.top = `${e.clientY}px`
+    sp.style.fontSize = `${10 + Math.random() * 4}px`
+    sp.style.color = SPARK_COLORS[i % SPARK_COLORS.length]
+    sp.style.setProperty('--tx', `${(Math.cos(angle) * dist).toFixed(1)}px`)
+    sp.style.setProperty('--ty', `${(Math.sin(angle) * dist - 12).toFixed(1)}px`)
+    sp.style.setProperty('--rot', `${Math.round(Math.random() * 80 - 40)}deg`)
+    document.body.appendChild(sp)
+    window.setTimeout(() => sp.remove(), 760)
+  }
+}
+
+onMounted(() => {
+  reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  mobileMQ = window.matchMedia('(max-width: 639px)')
+  syncBgPlayback()
+  mobileMQ.addEventListener('change', syncBgPlayback)
+  document.addEventListener('visibilitychange', syncBgPlayback)
+  if (!reducedMotion.value) {
+    window.addEventListener('mousemove', onMouseMove, { passive: true })
+    document.addEventListener('click', onClickSpark)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (mobileMQ) mobileMQ.removeEventListener('change', syncBgPlayback)
+  document.removeEventListener('visibilitychange', syncBgPlayback)
+  window.removeEventListener('mousemove', onMouseMove)
+  document.removeEventListener('click', onClickSpark)
+})
+</script>
