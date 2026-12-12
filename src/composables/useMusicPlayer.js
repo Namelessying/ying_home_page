@@ -43,12 +43,20 @@ export function useMusicPlayer(data, prefs, open, emit) {
     player.load()
   }
 
+  function cloudFallback(track) {
+    // Use only a public song ID. Never forward playlist signatures or cookies.
+    if (track.source !== '网易云' || !/^\d{1,16}$/.test(track.id)) return ''
+    return 'https://music.163.com/song/media/outer/url?id=' + track.id + '.mp3'
+  }
+
   // Promote the same element on play. Never assign src again to resume a buffered track.
   function prepare(track, preload, direct = false) {
     const player = new Audio()
     player.preload = preload
     // One network retry on the same original asset, outside the media worker.
-    player.src = direct ? track.url + '?direct=1' : track.url
+    player.src = !direct ? track.url : track.source === '网易云'
+      ? cloudFallback(track) || track.url
+      : track.url + '?direct=1'
     return player
   }
 
@@ -85,7 +93,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
     audio?.pause()
   }
 
-  function playTrack(idx, { openOnError = false, automatic = false, direct = false } = {}) {
+  function playTrack(idx, { openOnError = false, automatic = false, direct = false, recovered = false } = {}) {
     const n = playlist.value.length
     const index = (idx + n) % n
     if (index === trackIndex.value && active.value && !direct) return
@@ -114,6 +122,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
     const player = audio
     const valid = () => attempt === generation && player === audio
     const cloud = track.source === '网易云'
+    let started = false
     function fail(error) {
       if (!valid()) return
       if (error?.name === 'NotAllowedError') {
@@ -126,7 +135,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
       }
       // A direct retry while offline just spends the only retry immediately.
       // Keep the request cancellable through the normal pause/track controls.
-      if (!cloud && navigator.onLine === false &&
+      if (navigator.onLine === false &&
           (error?.name === 'TimeoutError' || player.error?.code === 2)) {
         progress.checkpoint(true)
         clearTimeout(deadline)
@@ -137,6 +146,14 @@ export function useMusicPlayer(data, prefs, open, emit) {
         emit('playing-change', false)
         resumeOnline = true
         return
+      }
+      // Retry the same song, never advance the playlist on a failed stream.
+      // A fallback that already played can be reopened once after an interruption.
+      if (cloud && cloudFallback(track) && (!direct || (started && !recovered)) &&
+          (error?.name === 'TimeoutError' || error?.name === 'NotSupportedError' ||
+           [2, 3, 4].includes(player.error?.code))) {
+        progress.checkpoint(true)
+        return playTrack(index, { openOnError, automatic, direct: true, recovered: direct })
       }
       if (!cloud && !direct && (error?.name === 'TimeoutError' || [2, 3, 4].includes(player.error?.code))) {
         progress.checkpoint(true)
@@ -151,6 +168,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
     function playing() {
       if (!valid() || player.paused || state.value === 'playing') return
       clearTimeout(deadline)
+      started = true
       state.value = 'playing'
       progress.checkpoint(true)
       emit('playing-change', true)
@@ -165,7 +183,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
       }, cloud ? 12000 : direct ? 15000 : 8000)
     }
     player.onplaying = playing
-    player.onprogress = cloud ? null : watchBuffer
+    player.onprogress = watchBuffer
     player.onwaiting = () => {
       if (!valid() || player.paused) return
       state.value = 'loading'
@@ -174,7 +192,14 @@ export function useMusicPlayer(data, prefs, open, emit) {
     player.onpause = () => {
       if (valid() && player.paused && !player.ended && !player.error) stop(!document.hidden)
     }
-    player.onended = () => { if (valid()) playTrack(index + 1, { automatic: true }) }
+    player.onended = () => {
+      if (!valid()) return
+      if (cloud && Number.isFinite(player.duration) && player.currentTime + 2 < player.duration) {
+        fail({ name: 'TimeoutError' })
+        return
+      }
+      playTrack(index + 1, { automatic: true })
+    }
     player.onerror = () => { if (player.error) fail(player.error) }
     watchBuffer()
     player.play().then(playing).catch(fail)
