@@ -700,8 +700,13 @@ test('warn only with one verified route after two separate songs per failed host
   const request = new AbortController()
   const calls = []
   const none = async url => { calls.push(url); return false }
-  assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal, none), true)
+  assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal,
+    async url => url.includes('primary.example') || none(url)), true)
   assert.equal(calls.length, 8)
+  // A playing track alone cannot validate a mobile browser's preload support.
+  assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal, none), false)
+  assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal,
+    async url => url.includes('injahow.cn') ? null : url.includes('primary.example')), false)
   assert.equal(await onlyOneRoute(samples, '', request.signal, none), false)
   assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal,
     async url => url.includes('id=22')), false)
@@ -709,4 +714,30 @@ test('warn only with one verified route after two separate songs per failed host
     async url => url.includes('injahow.cn')), true)
   request.abort()
   assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal, none), false)
+})
+
+test('mobile metadata checks distinguish denied preloads, network errors and hard failures', async t => {
+  const previous = globalThis.Audio
+  t.after(() => { if (previous) globalThis.Audio = previous; else delete globalThis.Audio })
+  let code = 2
+  globalThis.Audio = class {
+    removeAttribute() {}
+    load() {}
+    set src(url) {
+      queueMicrotask(() => {
+        if (url.includes('primary.example')) {
+          this.duration = 180
+          this.onloadedmetadata()
+        } else {
+          this.error = { code }
+          this.onerror()
+        }
+      })
+    }
+  }
+  const samples = [1, 2].map(id => ['primary', 'backup'].map(host => 'https://' + host + '.example/' + id))
+  const signal = new AbortController().signal
+  assert.equal(await onlyOneRoute(samples, 'primary.example', signal), false)
+  code = 4
+  assert.equal(await onlyOneRoute(samples, 'primary.example', signal), true)
 })
