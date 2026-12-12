@@ -58,12 +58,14 @@ function probe(url, signal) {
       media.load()
       resolve(ok)
     }
-    const failed = () => done(false)
+    // Timeout, interrupted requests and unavailable durations are inconclusive.
+    const failed = () => done(null)
     const timer = setTimeout(failed, 8000)
     signal.addEventListener('abort', failed, { once: true })
     media.preload = 'metadata'
-    media.onloadedmetadata = () => done(Number.isFinite(media.duration) && media.duration > 35)
-    media.onerror = failed
+    media.onloadedmetadata = () => done(Number.isFinite(media.duration) && media.duration > 0
+      ? media.duration > 35 : null)
+    media.onerror = () => done([3, 4].includes(media.error?.code) ? false : null)
     media.src = url
   })
 }
@@ -71,7 +73,7 @@ function probe(url, signal) {
 // Test two unrelated, normally available songs before counting a route as down.
 // Stop as soon as a second working route rules out the warning.
 export async function onlyOneRoute(samples, working, signal, check = probe) {
-  const live = new Set(working ? [working] : [])
+  let live = 0
   const routes = new Map()
   for (const urls of samples) {
     for (const url of urls) {
@@ -80,20 +82,29 @@ export async function onlyOneRoute(samples, working, signal, check = probe) {
       routes.get(key).add(url)
     }
   }
-  if (routes.size < 2) return false
+  if (routes.size < 2 || (working && !routes.has(working))) return false
+  // Verify background loading also works on the actual playing host. Mobile
+  // browsers may allow user-initiated playback but block every preload.
+  if (working) {
+    const control = routes.get(working)
+    routes.delete(working)
+    routes.set(working, control)
+  }
   for (const [host, urls] of routes) {
-    if (live.has(host)) continue
     if (urls.size < 2) return false
     for (const url of urls) {
       if (signal.aborted) return false
-      if (await check(url, signal)) {
-        live.add(host)
+      const result = await check(url, signal)
+      if (result == null || signal.aborted) return false
+      if (result) {
+        if (working && host !== working) return false
+        live++
         break
       }
     }
-    if (live.size > 1) return false
+    if (live > 1) return false
   }
-  return !signal.aborted && live.size === 1
+  return !signal.aborted && live === 1
 }
 
 export function useRouteWarning(config) {
@@ -118,16 +129,25 @@ export function useRouteWarning(config) {
     const samples = [...new Map([...sorted.filter(Boolean), ...songs].map(t => [t.id, t])).values()].slice(0, 2)
     if (samples.length < 2 || typeof document.createElement !== 'function') return
     const request = new AbortController()
+    const interrupt = () => {
+      if (document.hidden || navigator.onLine === false) request.abort()
+    }
     pending = request
     timer = setTimeout(async () => {
       try {
+        interrupt()
+        if (request.signal.aborted) return
+        document.addEventListener('visibilitychange', interrupt)
+        window.addEventListener('offline', interrupt)
         const one = await onlyOneRoute(samples.map(t => songSources(t, config.providers)),
           workingUrl && new URL(workingUrl).hostname, request.signal)
-        if (pending === request && navigator.onLine !== false) {
+        if (pending === request && !request.signal.aborted && !document.hidden && navigator.onLine !== false) {
           warning.value = one
           last = Date.now()
         }
       } finally {
+        document.removeEventListener('visibilitychange', interrupt)
+        window.removeEventListener('offline', interrupt)
         if (pending === request) pending = null
       }
     }, 1800)
