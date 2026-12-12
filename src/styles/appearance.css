@@ -65,7 +65,7 @@
   .setting-switch, .now-playing, .track-row, .clock-mood, .quote-stage, .quote-next-btn, .skill-role, .portal-row,
   .shelf-link, .mini-page, .mini-dock, .lightbox-dialog, .lightbox-foot, .lb-nav-btn, .lb-close-btn,
   .pig-seal, .secret-capsule, .mmd-zoom-tag, .stage-live-chip, .vis-ticker-row,
-  .vis-sheet-chip, .vis-split, .art-bubble, .tile-route, .portal-anim-badge) {
+  .vis-sheet-chip, .vis-split, .vis-xmas-reticle, .vis-xmas-pill, .vis-xmas-chip, .art-bubble, .tile-route, .portal-anim-badge) {
   background: var(--surface);
   border-color: var(--card-border);
 }
@@ -114,3 +114,7 @@
 }
 [data-theme="dark"] #musicBtn { color: var(--ink); }
 [data-theme="dark"] .vis-split-bar::after { background: var(--surface); }
+[data-theme="dark"] .vis-xmas-reticle { border-color: rgba(255, 122, 146, 0.45); }
+[data-theme="dark"] .vis-xmas-chip.is-red { background: rgba(244, 63, 94, 0.2); border-color: rgba(255, 122, 146, 0.36); color: #ff9ab0; }
+[data-theme="dark"] .stage-live-chip { color: color-mix(in srgb, var(--stage-accent, var(--teal)) 42%, white); }
+[data-theme="dark"] .sites-ai-grid > .site-card:last-child:nth-child(odd) .visual-stage { border-right-color: var(--card-border); }

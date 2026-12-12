@@ -47,6 +47,18 @@
       "accent": "#4f46e5",
       "border": "rgba(79,70,229,0.22)",
       "dot": "#818cf8"
+    },
+    {
+      "id": "christmas",
+      "name": "圣诞帽工坊·AI自动戴帽与自由DIY",
+      "desc": "浏览器本地360°全角度识别真人、动漫与萌宠脸部（含180°倒立）一键戴帽，内置3款无后沿圣诞帽、初筛分流与多人多帽自由P图。",
+      "url": "https://christmas.namelessying.xin",
+      "host": "christmas.namelessying.xin",
+      "kicker": "360° LOCAL AI",
+      "meta": "AI + DIY STUDIO",
+      "accent": "#c81e3a",
+      "border": "rgba(200,30,58,0.22)",
+      "dot": "#f43f5e"
     }
   ],
   "argMystery": {

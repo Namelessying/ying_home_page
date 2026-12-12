@@ -70,6 +70,25 @@
             <div class="vis-merge-flow"></div>
             <span class="vis-merge-out">UNIFIED TABLE</span>
           </div>
+
+          <div v-else-if="site.id === 'christmas'" class="vis-christmas" aria-hidden="true">
+            <div class="vis-xmas-reticle">
+              <svg class="vis-xmas-hat" viewBox="0 0 64 52" fill="none">
+                <path d="M12 36C14 19 26 7 38 7C47 7 53 15 55 26C48 20 42 20 39 24C43 27 45 31 46 36H12Z" fill="#d92644" stroke="#7f1d1d" stroke-width="2" stroke-linejoin="round" />
+                <path d="M20 26C24 16 32 11 39 11" stroke="rgba(255,255,255,0.45)" stroke-width="2.4" stroke-linecap="round" />
+                <circle cx="55" cy="28" r="5.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.6" />
+                <rect x="8" y="34" width="42" height="12" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8" />
+              </svg>
+              <span class="vis-xmas-deg">360°</span>
+            </div>
+            <div class="vis-xmas-tags">
+              <span class="vis-xmas-pill">真人 / 动漫 / 萌宠</span>
+              <div class="vis-xmas-subrow">
+                <span class="vis-xmas-chip">0°↔180°</span>
+                <span class="vis-xmas-chip is-red">3款帽型</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="site-body">
