@@ -38,15 +38,26 @@ test('production media are byte-identical, versioned and shared by preload and p
   assert.equal(new Set([...main.matchAll(/Plus Jakarta Sans.*?url\("(.+?)"\)/g)].map(m => m[1])).size, 1)
 })
 
-function player(t, saved = {}) {
+function player(t, saved = {}, playback = null) {
   const sounds = []
   const prefs = reactive({ trackIndex: 0, volume: 65, neteaseEnabled: false, ...saved })
   const open = ref(false)
-  const ctx = { window: { setTimeout, clearTimeout, removeEventListener() {},
+  const hooks = {}
+  const events = []
+  const listeners = {
+    addEventListener(key, fn) { hooks[key] = fn },
+    removeEventListener(key) { delete hooks[key] }
+  }
+  const ctx = { window: { setTimeout, clearTimeout, ...listeners,
     requestIdleCallback(fn) { ctx.warm = fn }, cancelIdleCallback() {} },
-    document: { readyState: 'complete', hidden: false },
+    document: { readyState: 'complete', hidden: false, ...listeners },
+    localStorage: {
+      getItem() { return JSON.stringify(playback) },
+      setItem(key, value) { playback = JSON.parse(value) }
+    },
     Audio: class {
-      constructor() { sounds.push(this) }
+      constructor() { this.currentTime = this.readyState = 0; this.paused = true; sounds.push(this) }
+      metadata(duration = 207) { this.readyState = 1; this.duration = duration; this.onloadedmetadata() }
       getAttribute() { return this.src }
       removeAttribute() { this.src = '' }
       play() { this.paused = false; return new Promise((ok, fail) => Object.assign(this, { ok, fail })) }
@@ -66,7 +77,7 @@ function player(t, saved = {}) {
   }
   let p
   const app = createRenderer({ createComment: () => ({}), insert() {}, remove() {}, parentNode() {}, nextSibling() {} })
-    .createApp({ setup() { p = useMusicPlayer(data, prefs, open, () => {}); return () => null } })
+    .createApp({ setup() { p = useMusicPlayer(data, prefs, open, (...args) => events.push(args)); return () => null } })
   app.mount({})
   t.after(() => {
     app.unmount()
@@ -75,7 +86,7 @@ function player(t, saved = {}) {
       else delete target[key]
     }
   })
-  return { ...p, sounds, prefs, open, ctx, net }
+  return { ...p, sounds, prefs, open, ctx, net, hooks, events, saved: () => playback }
 }
 
 test('save-data, idle preload, resume, selected track reuse, rapid switches', async t => {
@@ -105,6 +116,129 @@ test('save-data, idle preload, resume, selected track reuse, rapid switches', as
 })
 
 const remote = [1, 2].map(id => ({ name: 'cloud' + id, url: 'https://example.org/api?id=' + id }))
+
+test('first visit is quiet, a single acceptance plays, saves and advances with no further clicks', async t => {
+  const p = player(t)
+  assert.equal(p.sounds.length, 0)
+  p.ctx.warm()
+  const first = p.sounds[0]
+  assert.equal(first.paused, true)
+  first.metadata()
+  p.playTrack(0, { openOnError: true })
+  assert.equal(first.paused, false)
+  first.ok()
+  await tick()
+  assert.equal(p.duration.value, 207)
+  first.currentTime = 3.25
+  first.ontimeupdate()
+  assert.deepEqual(p.saved(), { key: data.localTracks[0].url, time: 3.25, autoplay: true })
+  first.currentTime = 4.1
+  p.ctx.document.hidden = true
+  p.hooks.visibilitychange()
+  assert.equal(p.saved().time, 4.1)
+  first.currentTime = 4.6
+  p.hooks.pagehide()
+  assert.equal(p.saved().time, 4.6)
+  first.onended()
+  assert.equal(p.currentTrack.value.title, 'Memories')
+  assert.equal(p.position.value, 0)
+  assert.equal(p.sounds[1].paused, false)
+  p.sounds[1].ok()
+  await tick()
+  assert.equal(p.saved().key, data.localTracks[1].url)
+})
+
+test('returning while playing restores after metadata, persists seeks and respects an explicit pause', async t => {
+  const p = player(t, {}, { key: data.localTracks[1].url, time: 63.7, autoplay: true })
+  const audio = p.sounds[0]
+  assert.equal(audio.src, data.localTracks[1].url)
+  assert.equal(audio.paused, false)
+  p.hooks.pagehide()
+  assert.equal(p.saved().time, 63.7)
+  audio.metadata(172.8)
+  assert.equal(audio.currentTime, 63.7)
+  audio.ok()
+  await tick()
+  p.seek(99.5)
+  assert.equal(audio.currentTime, 99.5)
+  assert.equal(p.saved().time, 99.5)
+  audio.currentTime = 100.5
+  p.togglePlay()
+  p.hooks.pagehide()
+  assert.deepEqual(p.saved(), { key: audio.src, time: 100.5, autoplay: false })
+  p.seek(55)
+  assert.equal(audio.paused, true)
+  assert.equal(p.saved().autoplay, false)
+  assert.equal(p.saved().time, 55)
+})
+
+test('paused visit remembers the position without resuming or seeking stale tracks', async t => {
+  const p = player(t, {}, { key: data.localTracks[2].url, time: 44, autoplay: false })
+  assert.equal(p.position.value, 44)
+  assert.equal(p.sounds.length, 0)
+  p.ctx.warm()
+  p.sounds[0].metadata(154)
+  assert.equal(p.sounds[0].paused, true)
+  assert.equal(p.sounds[0].currentTime, 44)
+  const stale = p.sounds[0].ontimeupdate
+  p.playTrack(1)
+  stale()
+  assert.equal(p.position.value, 0)
+  assert.equal(p.duration.value, 0)
+  p.sounds[1].metadata(172)
+  assert.equal(p.sounds[1].currentTime, 0)
+})
+
+test('autoplay denial offers one-click resume and keeps the saved time', async t => {
+  const p = player(t, {}, { key: data.localTracks[0].url, time: 61, autoplay: true })
+  const audio = p.sounds[0]
+  audio.fail({ name: 'NotAllowedError' })
+  await tick()
+  assert.equal(p.state.value, 'blocked')
+  assert.deepEqual(p.events.at(-1), ['resume-required', '羽根'])
+  assert.equal(p.saved().time, 61)
+  p.playTrack(0, { openOnError: true })
+  audio.metadata()
+  audio.ok()
+  await tick()
+  assert.equal(audio.currentTime, 61)
+  assert.equal(p.state.value, 'playing')
+})
+
+test('retry a broken local stream once at its last position and ignore late errors', async t => {
+  const p = player(t)
+  p.playTrack(2)
+  const audio = p.sounds[0]
+  audio.metadata(154)
+  audio.ok()
+  await tick()
+  audio.currentTime = 33.5
+  audio.ontimeupdate()
+  audio.error = { code: 2 }
+  const stale = audio.onerror
+  audio.onerror()
+  const retry = p.sounds[1]
+  assert.equal(retry.src, data.localTracks[2].url + '?direct=1')
+  retry.metadata(154)
+  assert.equal(retry.currentTime, 33.5)
+  stale()
+  retry.error = { code: 2 }
+  retry.onerror()
+  assert.equal(p.sounds.length, 2)
+  assert.equal(p.state.value, 'error')
+})
+
+test('resume a cloud track by ID after the asynchronous list arrives, never the local placeholder', async t => {
+  const p = player(t, { neteaseEnabled: true }, { key: 'netease:2', time: 22, autoplay: true })
+  p.ctx.warm()
+  assert.equal(p.sounds.length, 0)
+  p.ctx.respond(remote)
+  await tick()
+  assert.equal(p.sounds[0].src, remote[1].url)
+  p.sounds[0].metadata(100)
+  assert.equal(p.sounds[0].currentTime, 22)
+  assert.equal(p.sounds[0].paused, false)
+})
 
 test('late response after opt-out cannot restore cloud tracks', async t => {
   const p = player(t)

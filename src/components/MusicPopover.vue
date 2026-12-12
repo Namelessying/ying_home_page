@@ -5,6 +5,7 @@
     :class="{ 'is-open': open }"
     role="dialog"
     aria-label="轻音乐播放器"
+    @click.stop
   >
     <div class="popover-head">
       <h2 class="popover-title">轻音乐播放器</h2>
@@ -33,7 +34,7 @@
         <button
           class="ctrl-btn primary"
           type="button"
-          :aria-label="active ? '暂停音乐' : '播放音乐'"
+          :aria-label="active ? '暂停音乐' : state === 'blocked' ? '继续播放' : '播放音乐'"
           @click="togglePlay"
         >
           <svg v-if="!active" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -47,6 +48,26 @@
         <button class="ctrl-btn" type="button" aria-label="下一首" @click="playTrack(trackIndex + 1)">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M16 6h2v12h-2V6zM6 18l8.5-6L6 6v12z" /></svg>
         </button>
+      </div>
+      <div class="track-timeline">
+        <span>{{ formatTime(displayTime) }}</span>
+        <input
+          class="track-seek"
+          type="range"
+          min="0"
+          :max="duration || 1"
+          step="0.1"
+          :value="displayTime"
+          :disabled="!duration"
+          :style="{ '--played': (duration ? Math.min(100, displayTime / duration * 100) : 0) + '%' }"
+          aria-label="播放进度"
+          :aria-valuetext="formatTime(displayTime) + ' / ' + formatTime(duration)"
+          @input="preview = $event.target.valueAsNumber"
+          @change="commitSeek"
+          @pointercancel="preview = null"
+          @blur="preview = null"
+        />
+        <span>{{ duration ? formatTime(duration) : '--:--' }}</span>
       </div>
     </div>
 
@@ -96,17 +117,31 @@
 </template>
 
 <script setup>
-import { toRef } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import musicData from '../data/music.json'
 import { usePreferences } from '../composables/usePreferences'
 import { useMusicPlayer } from '../composables/useMusicPlayer.js'
 
 const props = defineProps({ open: { type: Boolean, default: false } })
-const emit = defineEmits(['close', 'playing-change', 'open-self'])
+const emit = defineEmits(['close', 'playing-change', 'open-self', 'resume-required'])
 const { prefs } = usePreferences()
-const labels = { paused: '已暂停', loading: '缓冲中…', playing: '正在播放', error: '播放失败' }
-const { playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle } =
+const labels = { paused: '已暂停', blocked: '待续播', loading: '缓冲中…', playing: '正在播放', error: '播放失败' }
+const { playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle,
+  position, duration, seek, dismissResume } =
   useMusicPlayer(musicData, prefs, toRef(props, 'open'), emit)
 
-defineExpose({ startPlayback: () => playTrack(trackIndex.value, true) })
+const preview = ref(null)
+const displayTime = computed(() => preview.value ?? position.value)
+watch(trackIndex, () => { preview.value = null })
+
+function formatTime(seconds) {
+  return [Math.floor(seconds / 60), Math.floor(seconds % 60)].map(n => String(n).padStart(2, '0')).join(':')
+}
+
+function commitSeek(event) {
+  seek(event.target.valueAsNumber)
+  preview.value = null
+}
+
+defineExpose({ startPlayback: () => playTrack(trackIndex.value, { openOnError: true }), dismissResume })
 </script>
