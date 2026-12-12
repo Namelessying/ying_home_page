@@ -43,13 +43,15 @@ test('production media are byte-identical, versioned and shared by preload and p
   assert.equal(new Set([...main.matchAll(/Plus Jakarta Sans.*?url\("(.+?)"\)/g)].map(m => m[1])).size, 1)
 })
 
-test('high latency alone does not rule out desktop video, but data saving always wins', () => {
-  assert.equal(allowWallpaper(undefined, false), true)
-  assert.equal(allowWallpaper({ effectiveType: '3g', downlink: 7 }, false), true)
-  assert.equal(allowWallpaper({ effectiveType: '3g', downlink: 1 }, false), false)
-  assert.equal(allowWallpaper({ effectiveType: '3g', downlink: 1 }, true), true)
-  assert.equal(allowWallpaper({ effectiveType: '2g' }, true), false)
-  assert.equal(allowWallpaper({ effectiveType: '4g', saveData: true }, true), false)
+test('desktop playback ignores network estimates but respects explicit preferences', () => {
+  assert.equal(allowWallpaper(undefined, false, false), true)
+  for (const effectiveType of ['slow-2g', '2g', '3g', '4g']) {
+    const net = { effectiveType, downlink: 1 }
+    assert.equal(allowWallpaper(net, false, false), true)
+    assert.equal(allowWallpaper({ ...net, saveData: true }, false, false), false)
+    assert.equal(allowWallpaper(net, true, false), false)
+    assert.equal(allowWallpaper(net, false, true), false)
+  }
 })
 
 function player(t, saved = {}, playback = null, resolver) {
@@ -740,4 +742,48 @@ test('mobile metadata checks distinguish denied preloads, network errors and har
   assert.equal(await onlyOneRoute(samples, 'primary.example', signal), false)
   code = 4
   assert.equal(await onlyOneRoute(samples, 'primary.example', signal), true)
+})
+
+test('desktop wallpaper recovers from autoplay denial and tab suspension without restarting active video', async () => {
+  const document = Object.assign(new EventTarget(), { hidden: false })
+  const window = Object.assign(new EventTarget(), {
+    matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    clearTimeout, setTimeout
+  })
+  let attempts = 0
+  const video = {
+    readyState: 4, paused: true,
+    pause() { this.paused = true },
+    async play() {
+      if (++attempts === 1) throw new DOMException('blocked', 'NotAllowedError')
+      this.paused = false
+    }
+  }
+  const script = read('src/components/BackgroundStage.vue').split('<script setup>')[1]
+    .split('</script>')[0].replace(/^import .*$/gm, '')
+  const ctx = {
+    window, document, ref: value => ({ value }), nextTick, allowWallpaper,
+    connection: () => ({ effectiveType: '3g', downlink: 1 }),
+    onMounted: fn => { ctx.mount = fn }, onBeforeUnmount: fn => { ctx.unmount = fn }
+  }
+  runInNewContext(script + '\nvideoRef.value = video', Object.assign(ctx, { video }))
+  ctx.mount()
+  await tick()
+  assert.equal(attempts, 1)
+  assert.equal(video.paused, true)
+  document.dispatchEvent(new Event('keydown'))
+  await tick()
+  assert.equal(video.paused, false)
+  document.dispatchEvent(new Event('keydown'))
+  await tick()
+  assert.equal(attempts, 2)
+  document.hidden = true
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(video.paused, true)
+  document.hidden = false
+  document.dispatchEvent(new Event('visibilitychange'))
+  await tick()
+  assert.equal(video.paused, false)
+  assert.equal(attempts, 3)
+  ctx.unmount()
 })
