@@ -151,6 +151,20 @@
         </div>
 
         <div class="setting-group">
+          <div class="setting-label-row" id="appearanceLabel">外观</div>
+          <div class="appearance-options" role="group" aria-labelledby="appearanceLabel">
+            <button v-for="option in appearances" :key="option.id" type="button"
+              :aria-pressed="prefs.appearance === option.id" @click="prefs.appearance = option.id">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path :d="option.icon" />
+              </svg>
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="setting-group">
           <div class="setting-label-row">
             <label for="brightnessSlider">背景亮度</label>
             <span class="setting-val">{{ (prefs.brightness / 100).toFixed(2) }}</span>
@@ -240,6 +254,12 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['clear-screen', 'avatar-click', 'playing-change', 'dof-change', 'font-change'])
+
+const appearances = [
+  { id: 'light', label: '白天', icon: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5' },
+  { id: 'dark', label: '黑夜', icon: 'M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z' },
+  { id: 'system', label: '跟随系统', icon: 'M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3m-4 0h8' }
+]
 
 const NAV_ITEMS = [
   { id: 'top', label: '首页' },
