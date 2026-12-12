@@ -217,7 +217,7 @@ function stepLightbox(delta) {
 
 onMounted(async () => {
   try {
-    const res = await fetch('/data/bilibili-latest.json', { cache: 'no-cache' })
+    const res = await fetch('/data/bilibili-latest.json')
     if (!res.ok) return
     const payload = await res.json()
     const items = Array.isArray(payload?.items) ? payload.items : Array.isArray(payload) ? payload : []

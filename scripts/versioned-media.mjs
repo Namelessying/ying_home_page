@@ -1,0 +1,53 @@
+// Keep the public URLs for older pages. Only content-addressed copies get immutable caching.
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, extname, join } from 'node:path'
+
+export function versionedMedia() {
+  const assets = new Map()
+  let publicDir
+
+  function rewrite(text) {
+    return text.replace(/(["'])(\/(?:img\/|music\/|fonts\/|favicon\.|apple-touch-icon\.)[^"'?\s]+)\s*\1/g,
+      (match, quote, url) => {
+        const path = decodeURI(url)
+        if (path.includes('..') || !/\.(?:mp3|webm|woff2|png|webp|jpe?g)$/i.test(path)) return match
+        if (!assets.has(path)) {
+          const bytes = readFileSync(join(publicDir, path))
+          const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
+          const ext = extname(path)
+          const stem = ext === '.woff2' ? 'font' : basename(path, ext)
+          assets.set(path, { name: stem + '.' + hash + ext, bytes })
+        }
+        return quote + '/media/' + assets.get(path).name + quote
+      })
+  }
+
+  function page(html) {
+    // Inline the small @font-face list, avoiding a separate blocking stylesheet.
+    const css = readFileSync(join(publicDir, 'fonts/local-fonts.css'), 'utf8')
+    return rewrite(html.replace('<link rel="stylesheet" href="/fonts/local-fonts.css" />',
+      () => '<style>' + css + '</style>'))
+  }
+
+  return {
+    name: 'versioned-home-media',
+    apply: 'build',
+    configResolved(config) { publicDir = config.publicDir },
+    buildStart() { assets.clear() },
+    // Run before Rollup hashes the chunks so updated media also invalidates referring JS.
+    renderChunk(code) {
+      const next = rewrite(code)
+      return next === code ? null : { code: next, map: null }
+    },
+    writeBundle({ dir }) {
+      // Vite resolves srcset late, after transformIndexHtml. Rewrite the final HTML together.
+      for (const subpage of ['', 'friends', 'messageboard']) {
+        const file = join(dir, subpage, 'index.html')
+        if (existsSync(file)) writeFileSync(file, page(readFileSync(file, 'utf8')))
+      }
+      mkdirSync(join(dir, 'media'), { recursive: true })
+      for (const { name, bytes } of assets.values()) writeFileSync(join(dir, 'media', name), bytes)
+    }
+  }
+}
