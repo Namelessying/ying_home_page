@@ -1,10 +1,14 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { connection, conserveData } from './mediaNetwork.js'
 import { readPlayback, trackKey, usePlaybackProgress } from './usePlaybackProgress.js'
+import { fetchPlaylist, songSources, useRouteWarning } from './musicSources.js'
 import { localStudyResolver } from './musicResolver.js'
 
 export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudyResolver()) {
   const local = data.localTracks
+  const health = useRouteWarning(data.netease)
+  let route = 0
+  let readMetadata
   const playlist = ref([...local])
   const saved = readPlayback()
   const cloudId = saved?.key.startsWith('netease:') ? saved.key.slice(8) : ''
@@ -45,20 +49,12 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
     player.load()
   }
 
-  function cloudFallback(track) {
-    // Use only a public song ID. Never forward playlist signatures or cookies.
-    if (track.source !== '网易云' || !/^\d{1,16}$/.test(track.id)) return ''
-    return 'https://music.163.com/song/media/outer/url?id=' + track.id + '.mp3'
-  }
-
   // Promote the same element on play. Never assign src again to resume a buffered track.
   function prepare(track, preload, direct = false) {
     const player = new Audio()
     player.preload = preload
     // One network retry on the same original asset, outside the media worker.
-    player.src = !direct ? track.url : track.source === '网易云'
-      ? cloudFallback(track) || track.url
-      : track.url + '?direct=1'
+    player.src = direct ? track.url + '?direct=1' : track.url
     return player
   }
 
@@ -101,7 +97,7 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
     audio?.pause()
   }
 
-  function playTrack(idx, { openOnError = false, automatic = false, direct = false, recovered = false, resolvedUrl = '', skips = 0 } = {}) {
+  function playTrack(idx, { openOnError = false, automatic = false, direct = false, recovered = false, resolvedUrl = '', sourceIndex, skips = 0 } = {}) {
     const n = playlist.value.length
     const index = (idx + n) % n
     if (index === trackIndex.value && active.value && !direct) return
@@ -109,6 +105,10 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
     resumeOnline = false
     const track = playlist.value[index]
     const changed = index !== trackIndex.value
+    const cloud = track.source === '网易云'
+    const urls = songSources(track, data.netease.providers)
+    if (changed || state.value === 'error' || !audio) route = 0
+    if (sourceIndex !== undefined) route = sourceIndex
     restore = false
     const attempt = ++generation
     clearTimeout(nextTimer)
@@ -120,11 +120,12 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
       release(audio)
       const reuse = !direct && prepared && !prepared.error && prepared.getAttribute('src') === track.url
       if (!reuse) release(prepared)
-      audio = reuse ? prepared : resolvedUrl
-        ? prepare({ ...track, url: resolvedUrl }, 'auto')
+      audio = reuse ? prepared : cloud
+        ? prepare({ ...track, url: resolvedUrl || urls[route] || track.url }, 'auto')
         : prepare(track, 'auto', direct)
       prepared = null
       progress.attach(audio)
+      readMetadata = audio.onloadedmetadata
     }
     problem.value = ''
     syncVolume()
@@ -132,7 +133,6 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
     emit('playing-change', false)
     const player = audio
     const valid = () => attempt === generation && player === audio
-    const cloud = track.source === '网易云'
     let started = false
     function unavailable() {
       // Only skip songs we reached by natural progression, never a manual choice,
@@ -140,6 +140,7 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
       if (cloud && skips > 0 && !started && !progress.position.value && navigator.onLine !== false) {
         return playTrack(index + 1, { automatic: true, skips: skips - 1 })
       }
+      if (cloud) health.schedule(playlist.value)
       stop()
       state.value = 'error'
       problem.value = cloud ? '这首歌的外部音源暂不可用，可切歌或返回本地音乐。'
@@ -195,17 +196,21 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
       }
       // Retry the same song before declaring its sources unavailable.
       // A fallback that already played can be reopened once after an interruption.
-      if (cloud && cloudFallback(track) && (!direct || (started && !recovered)) &&
+      if (cloud && !resolvedUrl &&
           (error?.name === 'TimeoutError' || error?.name === 'NotSupportedError' ||
            [2, 3, 4].includes(player.error?.code))) {
-        progress.checkpoint(true)
-        return playTrack(index, { openOnError, automatic, direct: true, recovered: direct, skips })
+        const next = route + 1
+        if (next < urls.length || (started && !recovered)) {
+          progress.checkpoint(true)
+          return playTrack(index, { openOnError, automatic, direct: true, skips,
+            sourceIndex: next < urls.length ? next : route, recovered: next >= urls.length })
+        }
       }
       if (!cloud && !direct && (error?.name === 'TimeoutError' || [2, 3, 4].includes(player.error?.code))) {
         progress.checkpoint(true)
         return playTrack(index, { openOnError, automatic, direct: true })
       }
-      if (cloud && direct && !resolvedUrl && resolveSong && cloudFallback(track)) {
+      if (cloud && direct && !resolvedUrl && resolveSong && urls.length > 1) {
         return tryResolver()
       }
       unavailable()
@@ -215,6 +220,7 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
       clearTimeout(deadline)
       skips = 0
       started = true
+      if (cloud && !resolvedUrl) health.schedule(playlist.value, urls[route])
       state.value = 'playing'
       progress.checkpoint(true)
       emit('playing-change', true)
@@ -227,6 +233,15 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
       deadline = window.setTimeout(() => {
         if (valid() && state.value === 'loading') fail({ name: 'TimeoutError' })
       }, cloud ? 12000 : direct ? 15000 : 8000)
+    }
+    if (cloud && !resolvedUrl && route < urls.length - 1) {
+      const metadata = readMetadata
+      player.onloadedmetadata = player.ondurationchange = () => {
+        if (!valid()) return
+        // Some providers return a 30-second preview with HTTP 206.
+        if (Math.abs(player.duration - 30) < 0.25) return fail({ name: 'NotSupportedError' })
+        metadata()
+      }
     }
     player.onplaying = playing
     player.onprogress = watchBuffer
@@ -257,25 +272,14 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
   }
 
   async function loadNeteasePlaylist() {
+    health.reset()
     controller?.abort()
     const request = new AbortController()
     controller = request
     listNote.value = '正在加载网易云歌单…'
-    const timer = window.setTimeout(() => request.abort(), data.netease.timeoutMs)
     try {
-      const res = await fetch(data.netease.apiUrl, { signal: request.signal })
-      if (!res.ok) throw new Error('playlist unavailable')
-      const items = await res.json()
+      const mapped = await fetchPlaylist(data.netease, request.signal)
       if (controller !== request || !prefs.neteaseEnabled) return
-      const mapped = items.filter(t => typeof t?.url === 'string' && /^https:\/\//.test(t.url))
-        .map(t => ({
-          title: t.name || t.title || '未命名曲目',
-          artist: t.artist || t.author || '网易云音乐',
-          url: t.url,
-          id: String(t.id || t.url.match(/[?&]id=(\d+)/)?.[1] || ''),
-          source: '网易云'
-        }))
-      if (!mapped.length) throw new Error('empty playlist')
       playlist.value = [...local, ...mapped]
       if (restore) {
         const id = cloudId || prefs.neteaseTrackId
@@ -293,13 +297,13 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
       restore = false
       warmCurrent()
     } finally {
-      clearTimeout(timer)
       if (controller === request) controller = null
     }
   }
 
   function onNeteaseToggle() {
     if (prefs.neteaseEnabled) return loadNeteasePlaylist()
+    health.reset()
     controller?.abort()
     controller = null
     listNote.value = ''
@@ -352,6 +356,7 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
     window.removeEventListener('online', onOnline)
     window.removeEventListener('pagehide', saveOnLeave)
     document.removeEventListener('visibilitychange', onVisibilityChange)
+    health.reset()
     controller?.abort()
     controller = null
     window.removeEventListener('load', scheduleWarmup)
@@ -366,6 +371,6 @@ export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudy
     problem.value = ''
     stop(true)
   }
-  return { playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle,
+  return { routeWarning: health.warning, dismissRouteWarning: health.dismiss, playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle,
     position: progress.position, duration: progress.duration, seek: progress.seek, dismissResume }
 }
