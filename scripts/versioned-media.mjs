@@ -42,6 +42,19 @@ export function versionedMedia() {
       })
   }
 
+  function prioritizeHome(html) {
+    // Discover the production entry before the inline CSS and fonts. Keep the
+    // module script in place so execution order and long-lived caching are unchanged.
+    const entry = html.match(/<script type="module" crossorigin src="(\/assets\/index-[\w-]+\.js)"/)
+    if (!entry) return html
+    const hints = [
+      '<link rel="modulepreload" crossorigin fetchpriority="high" href="' + entry[1] + '" />',
+      // Shared by every preset. Use anonymous CORS to reuse the font request.
+      rewrite('<link rel="preload" as="font" type="font/woff2" crossorigin fetchpriority="low" href="/fonts/JetBrainsMono-600.woff2" />')
+    ]
+    return html.replace('<title>', () => hints.join('\n    ') + '\n    <title>')
+  }
+
   return {
     name: 'versioned-home-media',
     apply: 'build',
@@ -58,7 +71,7 @@ export function versionedMedia() {
         const file = join(dir, subpage, 'index.html')
         if (!existsSync(file)) continue
         const html = page(readFileSync(file, 'utf8'))
-        writeFileSync(file, subpage ? html : inlineHomeStyle(html, dir))
+        writeFileSync(file, subpage ? html : prioritizeHome(inlineHomeStyle(html, dir)))
       }
       mkdirSync(join(dir, 'media'), { recursive: true })
       for (const { name, bytes } of assets.values()) writeFileSync(join(dir, 'media', name), bytes)

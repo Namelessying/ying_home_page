@@ -18,6 +18,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
   const listNote = ref('')
   let audio, prepared, controller, idle, nextTimer, deadline
   let poster
+  let resumeOnline = false
   let generation = 0
   let restore = prefs.neteaseEnabled && savedIndex >= local.length
 
@@ -74,6 +75,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
   }
 
   function stop(manual = false) {
+    resumeOnline = false
     if (manual) progress.checkpoint(false)
     generation++
     clearTimeout(nextTimer)
@@ -87,6 +89,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
     const n = playlist.value.length
     const index = (idx + n) % n
     if (index === trackIndex.value && active.value && !direct) return
+    resumeOnline = false
     const track = playlist.value[index]
     const changed = index !== trackIndex.value
     restore = false
@@ -119,6 +122,20 @@ export function useMusicPlayer(data, prefs, open, emit) {
         problem.value = '浏览器需要你点一下播放键才能放音。'
         if (automatic && !open.value) emit('resume-required', track.title)
         else if (openOnError) emit('open-self')
+        return
+      }
+      // A direct retry while offline just spends the only retry immediately.
+      // Keep the request cancellable through the normal pause/track controls.
+      if (!cloud && navigator.onLine === false &&
+          (error?.name === 'TimeoutError' || player.error?.code === 2)) {
+        progress.checkpoint(true)
+        clearTimeout(deadline)
+        clearTimeout(nextTimer)
+        generation++
+        player.pause()
+        state.value = 'loading'
+        emit('playing-change', false)
+        resumeOnline = true
         return
       }
       if (!cloud && !direct && (error?.name === 'TimeoutError' || [2, 3, 4].includes(player.error?.code))) {
@@ -236,6 +253,9 @@ export function useMusicPlayer(data, prefs, open, emit) {
 
   watch(open, visible => { if (visible) warmCurrent() })
   watch(() => prefs.volume, syncVolume)
+  function onOnline() {
+    if (resumeOnline) playTrack(trackIndex.value, { automatic: true, direct: true })
+  }
   function saveOnLeave() {
     if (active.value) progress.checkpoint(true)
   }
@@ -243,6 +263,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
     if (document.hidden) saveOnLeave()
   }
   onMounted(() => {
+    window.addEventListener('online', onOnline)
     window.addEventListener('pagehide', saveOnLeave)
     document.addEventListener('visibilitychange', onVisibilityChange)
     if (!restore) restorePlayback()
@@ -257,6 +278,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
   })
   onBeforeUnmount(() => {
     saveOnLeave()
+    window.removeEventListener('online', onOnline)
     window.removeEventListener('pagehide', saveOnLeave)
     document.removeEventListener('visibilitychange', onVisibilityChange)
     controller?.abort()
