@@ -78,10 +78,9 @@ const notes = [
 const SPARK_CHARS = ['✦', '♪', '✧', '⋆']
 const SPARK_COLORS = ['#39c5bb', '#0284c7', '#f59e0b', '#db2777']
 
-const mobileMQ = window.matchMedia('(max-width: 639px)')
+const compactTouchMQ = window.matchMedia('(max-width: 639px) and (pointer: coarse)')
 const motionMQ = window.matchMedia('(prefers-reduced-motion: reduce)')
 const net = connection()
-let poster
 let retryTimer
 let retried = false
 let buffering = false
@@ -127,8 +126,8 @@ function onVideoError(event) {
   videoReady.value = false
   window.clearTimeout(retryTimer)
   buffering = false
-  // Keep the poster visible. Allow a single automatic retry for network errors.
-  if (retried || video.error?.code !== 2) return
+  // Keep the poster visible. Allow a single automatic retry for network, decode or source errors.
+  if (retried || ![2, 3, 4].includes(video.error?.code)) return
   retryTimer = window.setTimeout(() => {
     if (video === videoRef.value && video.error) retryVideo(video)
   }, 1800)
@@ -136,7 +135,7 @@ function onVideoError(event) {
 
 async function syncBgPlayback() {
   reducedMotion.value = motionMQ.matches
-  if (mobileMQ.matches || reducedMotion.value || !allowWallpaper(net, videoReady.value)) {
+  if (!allowWallpaper(net, compactTouchMQ.matches, reducedMotion.value)) {
     window.clearTimeout(retryTimer)
     const video = videoRef.value
     if (video) {
@@ -154,12 +153,11 @@ async function syncBgPlayback() {
     videoRef.value?.pause()
     return
   }
-  // Wait only for the responsive still, not unrelated fonts or the mascot.
-  if (!useVideo.value && net?.effectiveType === '3g' && poster && !poster.complete) return
   useVideo.value = true
   await nextTick()
   const video = videoRef.value
   if (!video || !useVideo.value || document.hidden) return
+  if (!video.paused && !video.error && !video.ended && videoReady.value) return
   if (video.error) video.load()
   video.muted = true
   if (video.readyState < 3 && !buffering) watchBuffer()
@@ -169,7 +167,10 @@ async function syncBgPlayback() {
   } catch (error) {
     if (video === videoRef.value && error.name !== 'AbortError') {
       videoReady.value = false
-      if (error.name === 'NotAllowedError') window.clearTimeout(retryTimer)
+      if (error.name === 'NotAllowedError') {
+        buffering = false
+        window.clearTimeout(retryTimer)
+      }
     }
   }
 }
@@ -202,18 +203,23 @@ function onClickSpark(e) {
   }
 }
 
-function onPosterSettled() {
-  if (!useVideo.value && net?.effectiveType === '3g') syncBgPlayback()
+// A browser may initially refuse autoplay or suspend a background tab.
+// Retry in a real user gesture, leaving an active stream alone.
+function resumeOnInteraction() {
+  const video = videoRef.value
+  if (!document.hidden && video?.paused && !video.error) syncBgPlayback()
+}
+
+function onPageShow(event) {
+  if (event.persisted) syncBgPlayback()
 }
 
 onMounted(() => {
-  poster = document.querySelector('#wallpaper .bg-poster')
-  if (poster && !poster.complete) {
-    poster.addEventListener('load', onPosterSettled)
-    poster.addEventListener('error', onPosterSettled)
-  }
+  document.addEventListener('click', resumeOnInteraction, true)
+  document.addEventListener('keydown', resumeOnInteraction, true)
+  window.addEventListener('pageshow', onPageShow)
   syncBgPlayback()
-  mobileMQ.addEventListener('change', syncBgPlayback)
+  compactTouchMQ.addEventListener('change', syncBgPlayback)
   motionMQ.addEventListener('change', syncBgPlayback)
   net?.addEventListener?.('change', syncBgPlayback)
   window.addEventListener('online', syncBgPlayback)
@@ -226,9 +232,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.clearTimeout(retryTimer)
-  poster?.removeEventListener('load', onPosterSettled)
-  poster?.removeEventListener('error', onPosterSettled)
-  mobileMQ.removeEventListener('change', syncBgPlayback)
+  document.removeEventListener('click', resumeOnInteraction, true)
+  document.removeEventListener('keydown', resumeOnInteraction, true)
+  window.removeEventListener('pageshow', onPageShow)
+  compactTouchMQ.removeEventListener('change', syncBgPlayback)
   motionMQ.removeEventListener('change', syncBgPlayback)
   net?.removeEventListener?.('change', syncBgPlayback)
   window.removeEventListener('online', syncBgPlayback)

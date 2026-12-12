@@ -142,8 +142,7 @@ img, video { display: block; }
 .bg-video { z-index: 2; opacity: 0; }
 .bg-video.is-ready { opacity: 1; }
 
-@media (max-width: 639px) {
-  .bg-video { display: none; }
+@media (max-width: 639px) and (pointer: coarse) {
   .bg-poster { object-position: center center; }
 }
 
