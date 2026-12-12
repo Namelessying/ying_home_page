@@ -497,3 +497,79 @@ for (const cancel of [true, false]) {
     }
   })
 }
+
+test('cloud 404 falls back to the public ID once without forwarding signed URLs', async t => {
+  const p = player(t, { neteaseEnabled: true })
+  p.ctx.respond([{ name: 'song', url: 'https://example.org/api?id=2680390637&auth=example' }])
+  await tick()
+  p.playTrack(3)
+  const original = p.sounds[0]
+  original.error = { code: 4 }
+  original.onerror()
+  original.fail({ name: 'NotSupportedError' })
+  await tick()
+  assert.equal(p.sounds.length, 2)
+  const backup = p.sounds[1]
+  assert.equal(backup.src, 'https://music.163.com/song/media/outer/url?id=2680390637.mp3')
+  backup.error = { code: 4 }
+  backup.onerror()
+  assert.equal(p.state.value, 'error')
+  assert.equal(p.sounds.length, 2)
+  assert.equal(p.saved().key, 'netease:2680390637')
+})
+
+test('cloud interruption preserves position and ignores stale events after switching', async t => {
+  const p = player(t, { neteaseEnabled: true })
+  p.ctx.respond(remote)
+  await tick()
+  p.playTrack(3)
+  const first = p.sounds[0]
+  first.metadata(332)
+  first.onplaying()
+  first.currentTime = 178
+  first.ontimeupdate()
+  const stale = first.onended
+  first.error = { code: 2 }
+  first.onerror()
+  const backup = p.sounds[1]
+  backup.metadata(332)
+  assert.equal(backup.currentTime, 178)
+  backup.onplaying()
+  backup.currentTime = 251
+  backup.onended()
+  const reopened = p.sounds[2]
+  reopened.metadata(332)
+  assert.equal(reopened.currentTime, 251)
+  assert.equal(p.trackIndex.value, 3)
+  reopened.onplaying()
+  const late = reopened.onerror
+  p.playTrack(4)
+  reopened.error = { code: 2 }
+  late()
+  stale()
+  assert.equal(p.trackIndex.value, 4)
+  assert.equal(p.sounds.length, 4)
+})
+
+test('cloud buffers extend the deadline and offline pause cancels recovery', async t => {
+  const p = player(t, { neteaseEnabled: true })
+  p.ctx.respond(remote)
+  await tick()
+  const timers = []
+  p.ctx.window.setTimeout = (fn, ms) => timers.push(ms)
+  p.playTrack(3)
+  const song = p.sounds[0]
+  song.onprogress()
+  assert.deepEqual(timers, [12000, 12000])
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+  try {
+    song.error = { code: 2 }
+    song.onerror()
+    p.togglePlay()
+  } finally {
+    delete navigator.onLine
+  }
+  p.hooks.online()
+  assert.equal(p.sounds.length, 1)
+  assert.equal(p.state.value, 'paused')
+})
