@@ -457,3 +457,43 @@ test('resume a broken download from the exact missing byte, never join different
     assert.equal(sw.memory.size, changed ? 0 : 1)
   }
 })
+
+test('entry and shared font hints reuse the exact production URLs before inline CSS', () => {
+  const html = read('dist/index.html')
+  const entry = html.match(/<script type="module" crossorigin src="([^"]+)"/)[1]
+  const font = html.match(/JetBrains Mono.*?url\("([^"]+)"\)/)[1]
+  const head = html.split('<style>')[0]
+  assert.ok(head.includes('rel="modulepreload" crossorigin fetchpriority="high" href="' + entry + '"'))
+  assert.ok(head.includes('as="font" type="font/woff2" crossorigin fetchpriority="low" href="' + font + '"'))
+})
+
+for (const cancel of [true, false]) {
+  test('offline interruption ' + (cancel ? 'respects pause' : 'resumes once from the latest position'), async t => {
+    const p = player(t)
+    p.playTrack(0)
+    const audio = p.sounds[0]
+    audio.metadata()
+    audio.ok()
+    await tick()
+    audio.currentTime = 46
+    audio.ontimeupdate()
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    try {
+      audio.error = { code: 2 }
+      audio.onerror()
+      assert.equal(p.sounds.length, 1)
+      assert.equal(p.state.value, 'loading')
+      if (cancel) p.togglePlay()
+    } finally {
+      delete navigator.onLine
+    }
+    p.hooks.online()
+    p.hooks.online()
+    assert.equal(p.sounds.length, cancel ? 1 : 2)
+    if (cancel) assert.equal(p.saved().autoplay, false)
+    else {
+      p.sounds[1].metadata()
+      assert.equal(p.sounds[1].currentTime, 46)
+    }
+  })
+}

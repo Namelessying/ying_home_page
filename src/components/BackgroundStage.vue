@@ -81,6 +81,7 @@ const SPARK_COLORS = ['#39c5bb', '#0284c7', '#f59e0b', '#db2777']
 const mobileMQ = window.matchMedia('(max-width: 639px)')
 const motionMQ = window.matchMedia('(prefers-reduced-motion: reduce)')
 const net = connection()
+let poster
 let retryTimer
 let retried = false
 let buffering = false
@@ -153,7 +154,8 @@ async function syncBgPlayback() {
     videoRef.value?.pause()
     return
   }
-  if (!useVideo.value && net?.effectiveType === '3g' && document.readyState !== 'complete') return
+  // Wait only for the responsive still, not unrelated fonts or the mascot.
+  if (!useVideo.value && net?.effectiveType === '3g' && poster && !poster.complete) return
   useVideo.value = true
   await nextTick()
   const video = videoRef.value
@@ -200,11 +202,17 @@ function onClickSpark(e) {
   }
 }
 
+function onPosterSettled() {
+  if (!useVideo.value && net?.effectiveType === '3g') syncBgPlayback()
+}
+
 onMounted(() => {
-  syncBgPlayback()
-  if (document.readyState !== 'complete' && net?.effectiveType === '3g') {
-    window.addEventListener('load', syncBgPlayback, { once: true })
+  poster = document.querySelector('#wallpaper .bg-poster')
+  if (poster && !poster.complete) {
+    poster.addEventListener('load', onPosterSettled)
+    poster.addEventListener('error', onPosterSettled)
   }
+  syncBgPlayback()
   mobileMQ.addEventListener('change', syncBgPlayback)
   motionMQ.addEventListener('change', syncBgPlayback)
   net?.addEventListener?.('change', syncBgPlayback)
@@ -218,7 +226,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.clearTimeout(retryTimer)
-  window.removeEventListener('load', syncBgPlayback)
+  poster?.removeEventListener('load', onPosterSettled)
+  poster?.removeEventListener('error', onPosterSettled)
   mobileMQ.removeEventListener('change', syncBgPlayback)
   motionMQ.removeEventListener('change', syncBgPlayback)
   net?.removeEventListener?.('change', syncBgPlayback)
