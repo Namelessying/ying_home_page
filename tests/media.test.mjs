@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
 import { createRenderer, nextTick, reactive, ref } from 'vue'
 import { useMusicPlayer } from '../src/composables/useMusicPlayer.js'
+import { onlyOneRoute, songSources } from '../src/composables/musicSources.js'
 import { allowWallpaper } from '../src/composables/mediaNetwork.js'
 
 const read = path => readFileSync(path, 'utf8')
@@ -509,12 +510,16 @@ test('cloud 404 falls back to the public ID once without forwarding signed URLs'
   original.fail({ name: 'NotSupportedError' })
   await tick()
   assert.equal(p.sounds.length, 2)
-  const backup = p.sounds[1]
+  for (const { base } of data.netease.providers) {
+    assert.equal(p.sounds.at(-1).src, base + '?server=netease&type=url&id=2680390637')
+    failSource(p)
+  }
+  const backup = p.sounds.at(-1)
   assert.equal(backup.src, 'https://music.163.com/song/media/outer/url?id=2680390637.mp3')
   backup.error = { code: 4 }
   backup.onerror()
   assert.equal(p.state.value, 'error')
-  assert.equal(p.sounds.length, 2)
+  assert.equal(p.sounds.length, 2 + data.netease.providers.length)
   assert.equal(p.saved().key, 'netease:2680390637')
 })
 
@@ -580,7 +585,11 @@ function failSource(p) {
   song.onerror()
 }
 
-test('third source is lazy, retains playback position and is excluded from production', async t => {
+function exhaustRoutes(p) {
+  for (let i = 0; i < data.netease.providers.length + 2; i++) failSource(p)
+}
+
+test('local resolver is lazy, retains playback position and is excluded from production', async t => {
   const requests = []
   const p = player(t, { neteaseEnabled: true }, null, async id => {
     requests.push(id)
@@ -595,12 +604,13 @@ test('third source is lazy, retains playback position and is excluded from produ
   p.sounds[0].ontimeupdate()
   failSource(p)
   assert.deepEqual(requests, [])
+  for (const _ of data.netease.providers) failSource(p)
   failSource(p)
   await tick()
   assert.deepEqual(requests, ['1'])
-  assert.equal(p.sounds[2].src, 'https://m701.music.126.net/song.mp3')
-  p.sounds[2].metadata()
-  assert.equal(p.sounds[2].currentTime, 70)
+  assert.equal(p.sounds.at(-1).src, 'https://m701.music.126.net/song.mp3')
+  p.sounds.at(-1).metadata()
+  assert.equal(p.sounds.at(-1).currentTime, 70)
   failSource(p)
   assert.equal(p.state.value, 'error')
   for (const name of readdirSync('dist/assets').filter(name => name.endsWith('.js'))) {
@@ -618,8 +628,7 @@ for (const action of ['switch', 'pause', 'opt out']) {
     p.ctx.respond(remote)
     await tick()
     p.playTrack(3)
-    failSource(p)
-    failSource(p)
+    exhaustRoutes(p)
     if (action === 'switch') p.playTrack(4)
     if (action === 'pause') p.togglePlay()
     if (action === 'opt out') {
@@ -642,8 +651,7 @@ test('natural playback skips at most three unplayable cloud songs', async t => {
   p.sounds[0].onended()
   for (let i = 3; i <= 6; i++) {
     assert.equal(p.trackIndex.value, i)
-    failSource(p)
-    failSource(p)
+    exhaustRoutes(p)
   }
   assert.equal(p.state.value, 'error')
   assert.equal(p.trackIndex.value, 6)
@@ -656,8 +664,49 @@ test('a song that started is never skipped even if it breaks before its first ti
   p.playTrack(2)
   p.sounds[0].onended()
   p.sounds[1].onplaying()
-  failSource(p)
-  failSource(p)
+  exhaustRoutes(p)
   assert.equal(p.trackIndex.value, 3)
   assert.equal(p.state.value, 'error')
+})
+
+test('a 30s preview does not reset the saved position or start another song', async t => {
+  const p = player(t, { neteaseEnabled: true }, { key: 'netease:1', time: 85, autoplay: true })
+  p.ctx.respond(remote)
+  await tick()
+  p.sounds[0].metadata(30.04)
+  p.sounds[1].metadata(240)
+  assert.equal(p.sounds[1].currentTime, 85)
+  assert.equal(p.trackIndex.value, 3)
+})
+
+test('catalog retries on malformed data and avoids duplicate playback providers', async t => {
+  const p = player(t, { neteaseEnabled: true })
+  const initial = p.ctx.respond
+  initial({ error: 'unavailable' })
+  await tick()
+  assert.notEqual(p.ctx.respond, initial)
+  const url = data.netease.providers[0].base + '?type=url&id=123'
+  p.ctx.respond([{ name: 'test', url }])
+  await tick()
+  const urls = songSources(p.playlist.value[3], data.netease.providers)
+  assert.equal(new Set(urls.map(u => new URL(u).hostname)).size, 4)
+  assert.equal(urls.length, 4)
+})
+
+test('warn only with one verified route after two separate songs per failed host', async () => {
+  const samples = ['11', '22'].map(id => songSources({
+    id, source: '网易云', url: 'https://primary.example/?id=' + id
+  }, data.netease.providers))
+  const request = new AbortController()
+  const calls = []
+  const none = async url => { calls.push(url); return false }
+  assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal, none), true)
+  assert.equal(calls.length, 8)
+  assert.equal(await onlyOneRoute(samples, '', request.signal, none), false)
+  assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal,
+    async url => url.includes('id=22')), false)
+  assert.equal(await onlyOneRoute(samples, '', request.signal,
+    async url => url.includes('injahow.cn')), true)
+  request.abort()
+  assert.equal(await onlyOneRoute(samples, 'primary.example', request.signal, none), false)
 })

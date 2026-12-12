@@ -7,6 +7,11 @@
   "netease": {
     "playlistId": "8807017065",
     "apiUrl": "https://api.i-meto.com/meting/api?server=netease&type=playlist&id=8807017065",
+    "providers": [
+      { "base": "https://api.qijieya.cn/meting/", "playlist": true },
+      { "base": "https://api.injahow.cn/meting/", "playlist": true },
+      { "base": "https://api.moeyao.cn/meting/", "playlist": false }
+    ],
     "timeoutMs": 5000
   },
   "fontPresets": [

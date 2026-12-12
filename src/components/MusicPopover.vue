@@ -114,6 +114,17 @@
          target="_blank" rel="noopener noreferrer">去网易云打开</a>
     </div>
   </section>
+  <Teleport to="body">
+    <aside v-if="routeWarning" role="status" class="music-route-notice glass-strong" @click.stop>
+      <p class="callout-title">网易云音乐只剩一条线路可用了</p>
+      <p class="callout-sub">如果方便，请去留言板告诉我，我会尽快修复。</p>
+      <div class="callout-actions">
+        <a href="/messageboard/" target="_blank" rel="noopener noreferrer" class="callout-btn primary"
+           @click="dismissRouteWarning">去留言板</a>
+        <button type="button" class="callout-btn ghost" @click="dismissRouteWarning">知道了</button>
+      </div>
+    </aside>
+  </Teleport>
 </template>
 
 <script setup>
@@ -126,7 +137,7 @@ const props = defineProps({ open: { type: Boolean, default: false } })
 const emit = defineEmits(['close', 'playing-change', 'open-self', 'resume-required'])
 const { prefs } = usePreferences()
 const labels = { paused: '已暂停', blocked: '待续播', loading: '缓冲中…', playing: '正在播放', error: '播放失败' }
-const { playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle,
+const { routeWarning, dismissRouteWarning, playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle,
   position, duration, seek, dismissResume } =
   useMusicPlayer(musicData, prefs, toRef(props, 'open'), emit)
 
@@ -145,3 +156,17 @@ function commitSeek(event) {
 
 defineExpose({ startPlayback: () => playTrack(trackIndex.value, { openOnError: true }), dismissResume })
 </script>
+
+<style scoped>
+.music-route-notice {
+  position: fixed;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(350px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 20px;
+  z-index: 110;
+}
+.music-route-notice a { display: grid; place-items: center; text-decoration: none; }
+</style>
