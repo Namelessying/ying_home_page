@@ -118,3 +118,7 @@
 [data-theme="dark"] .vis-xmas-chip.is-red { background: rgba(244, 63, 94, 0.2); border-color: rgba(255, 122, 146, 0.36); color: #ff9ab0; }
 [data-theme="dark"] .stage-live-chip { color: color-mix(in srgb, var(--stage-accent, var(--teal)) 42%, white); }
 [data-theme="dark"] .sites-ai-grid > .site-card:last-child:nth-child(odd) .visual-stage { border-right-color: var(--card-border); }
+[data-theme="dark"] .dream-portal-badge { background: var(--wash); color: var(--ink-soft); }
+[data-theme="dark"] .dream-portal-badge.is-main { background: linear-gradient(135deg, rgba(255, 152, 199, 0.2), rgba(112, 227, 218, 0.2)); color: #ffc1de; border-color: rgba(255, 152, 199, 0.34); }
+[data-theme="dark"] :is(.dream-launch-btn:not(.is-primary), .dream-setting-btn:not(.is-main)) { background: var(--surface); border-color: var(--card-border); color: var(--ink); }
+[data-theme="dark"] :is(.dream-launch-btn:not(.is-primary), .dream-setting-btn:not(.is-main)):hover { background: var(--raised); }

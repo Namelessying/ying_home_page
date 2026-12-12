@@ -203,6 +203,17 @@
         </div>
 
         <div class="setting-group">
+          <div class="setting-label-row">
+            <span>星屑电台纯享舞台</span>
+            <span class="setting-val">FM 74.08</span>
+          </div>
+          <div class="dream-setting-row">
+            <button class="dream-setting-btn is-main" type="button" @click="onOpenDream('pure')">进入无进度条纯享</button>
+            <button class="dream-setting-btn" type="button" @click="onOpenDream('loading')">开屏加载预览</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
           <label class="setting-switch">
             <span>下滑浏览时背景柔和景深</span>
             <input v-model="prefs.dofEnabled" type="checkbox" @change="$emit('dof-change')" />
@@ -231,6 +242,7 @@
         <div class="drawer-divider"></div>
         <div class="drawer-actions">
           <button class="drawer-action-btn" type="button" @click.stop="activePanel = 'settings'">画面与字体</button>
+          <button class="drawer-action-btn" type="button" @click="onOpenDream('pure')">星屑电台纯享</button>
           <button class="drawer-action-btn" type="button" @click="onClearScreen">一键清屏</button>
         </div>
       </nav>
@@ -253,7 +265,7 @@ const props = defineProps({
   isPlaying: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['clear-screen', 'avatar-click', 'playing-change', 'dof-change', 'font-change'])
+const emit = defineEmits(['clear-screen', 'avatar-click', 'playing-change', 'dof-change', 'font-change', 'open-dream'])
 
 const appearances = [
   { id: 'light', label: '白天', icon: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5' },
@@ -336,6 +348,16 @@ function onClearScreen() {
   emit('clear-screen')
 }
 
+function onOpenDream(mode = 'pure') {
+  closePanels()
+  emit('open-dream', mode)
+}
+
+function toggleMusic() {
+  dismissCalloutForever()
+  musicRef.value?.togglePlay()
+}
+
 function selectFont(id) {
   prefs.fontPreset = id
   nextTick(() => {
@@ -384,5 +406,5 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', onDocumentClick)
 })
 
-defineExpose({ closePanels })
+defineExpose({ closePanels, toggleMusic })
 </script>

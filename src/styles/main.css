@@ -1823,6 +1823,190 @@ body.is-locked .mascot-restore-tab {
 .egg-toast a { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
 
 /* =========================================================================
+   星屑电台 · 破碎玻璃纯享舞台专属入口卡 + 面板快捷入口
+   ========================================================================= */
+.dream-setting-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8px;
+}
+.dream-setting-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--surface, #ffffff);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.dream-setting-btn:hover { transform: translateY(-1px); background: var(--teal-soft); border-color: var(--teal-line); }
+.dream-setting-btn.is-main {
+  background: linear-gradient(135deg, #ec5a8e, #39c5bb);
+  border-color: transparent;
+  color: #ffffff;
+}
+.dream-setting-btn.is-main:hover { filter: brightness(1.06); }
+
+.dream-portal-card {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  padding: 18px 22px;
+  border-radius: var(--radius-xl, 24px);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.28s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), background 0.25s ease, box-shadow 0.25s ease;
+}
+.dream-portal-card:hover {
+  background: var(--card-bg-hover);
+  box-shadow: var(--card-shadow-hover);
+}
+
+.dream-portal-preview {
+  position: relative;
+  width: 260px;
+  height: 124px;
+  border-radius: 18px;
+  overflow: hidden;
+  cursor: pointer;
+  background: linear-gradient(135deg, #09131c 0%, #132536 52%, #241830 100%);
+  border: 1px solid rgba(167, 243, 236, 0.26);
+  box-shadow: inset 0 0 24px rgba(126, 231, 224, 0.12), 0 10px 26px rgba(10, 20, 32, 0.16);
+}
+.dream-mini-aurora {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 22% 28%, rgba(126, 231, 224, 0.38), transparent 56%),
+    radial-gradient(circle at 78% 74%, rgba(249, 168, 212, 0.34), transparent 58%);
+  filter: blur(18px);
+}
+.dream-mini-waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+.dream-mini-feather {
+  position: absolute;
+  inset: 6px 30px;
+  z-index: 3;
+  -webkit-mask-image: radial-gradient(ellipse 46% 45% at 50% 50%, #000 46%, rgba(0, 0, 0, 0.65) 70%, transparent 96%);
+  mask-image: radial-gradient(ellipse 46% 45% at 50% 50%, #000 46%, rgba(0, 0, 0, 0.65) 70%, transparent 96%);
+}
+.dream-mini-feather video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.dream-mini-fm {
+  position: absolute;
+  left: 9px;
+  bottom: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(8, 18, 28, 0.62);
+  border: 1px solid rgba(167, 243, 236, 0.24);
+  color: #c8f6f4;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+.dream-mini-fm i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #7ee7e0;
+  box-shadow: 0 0 8px #7ee7e0;
+}
+
+.dream-portal-body { min-width: 0; }
+.dream-portal-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.dream-portal-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.11);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 650;
+}
+.dream-portal-badge.is-main {
+  background: linear-gradient(135deg, rgba(236, 90, 142, 0.16), rgba(57, 197, 187, 0.18));
+  color: #be185d;
+  border: 1px solid rgba(236, 90, 142, 0.26);
+}
+.dream-portal-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 760;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.dream-portal-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.62;
+  color: var(--ink-muted);
+}
+
+.dream-portal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.dream-launch-btn {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: var(--surface, #ffffff);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.dream-launch-btn:hover { transform: translateY(-1px); }
+.dream-launch-btn.is-primary {
+  background: linear-gradient(135deg, #ec5a8e 0%, #39c5bb 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(236, 90, 142, 0.24);
+}
+.dream-launch-btn.is-primary:hover {
+  box-shadow: 0 12px 28px rgba(57, 197, 187, 0.30);
+}
+
+/* =========================================================================
    Responsive Breakpoints
    ========================================================================= */
 @media (max-width: 1040px) {
@@ -1841,6 +2025,9 @@ body.is-locked .mascot-restore-tab {
   .sync-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .extras-desk { grid-template-columns: minmax(0, 1fr); }
   .subpages-bento { height: auto; grid-template-rows: auto; }
+  .dream-portal-card { grid-template-columns: 220px minmax(0, 1fr); }
+  .dream-portal-preview { width: 220px; height: 118px; }
+  .dream-portal-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
 }
 
 @media (max-width: 780px) {
@@ -1872,6 +2059,10 @@ body.is-locked .mascot-restore-tab {
   .skill-panel { padding: 18px; }
   .noir-body { padding: 18px; }
   .tile-card.is-wide { flex-direction: column; align-items: flex-start; }
+  .dream-portal-card { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 14px; }
+  .dream-portal-preview { width: 100%; height: 146px; }
+  .dream-portal-actions { flex-direction: column; }
+  .dream-launch-btn { width: 100%; }
   .mascot-dock { right: 12px; bottom: 14px; }
   .mascot-btn { width: 56px; height: 56px; }
   .site-footer { padding: 0 14px 74px; }

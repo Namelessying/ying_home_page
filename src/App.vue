@@ -25,6 +25,16 @@
   <!-- Interactive Chibi Miku Companion + Right-Edge Restore Capsule -->
   <MascotCompanion ref="mascotRef" :is-playing="isMusicPlaying" />
 
+  <!-- Fragile Glass x Starlight Radio Loading & Pure Stage -->
+  <DreamStageOverlay
+    :open="dreamOpen"
+    :mode="dreamMode"
+    :progress="dreamProgress"
+    :is-playing-music="isMusicPlaying"
+    @close="closeDreamStage"
+    @toggle-music="onToggleMusicFromDream"
+  />
+
   <!-- Foreground Page UI -->
   <div class="page-ui">
     <TopNavBar
@@ -40,6 +50,7 @@
       @playing-change="isMusicPlaying = $event"
       @dof-change="updateScrollState"
       @font-change="onFontChange"
+      @open-dream="openDreamStage"
     />
 
     <!-- Pure Cinema Hero -->
@@ -73,7 +84,7 @@
       />
       <SitesSection ref="sitesRef" />
       <MmdSection ref="mmdRef" />
-      <ExtrasSection />
+      <ExtrasSection @open-dream="openDreamStage" />
     </main>
 
     <SiteFooter @trigger-egg="revealSecret(true)" />
@@ -92,6 +103,7 @@ import SitesSection from './components/SitesSection.vue'
 import MmdSection from './components/MmdSection.vue'
 import ExtrasSection from './components/ExtrasSection.vue'
 import MascotCompanion from './components/MascotCompanion.vue'
+import DreamStageOverlay from './components/DreamStageOverlay.vue'
 import SiteFooter from './components/SiteFooter.vue'
 
 const { clock } = useClock()
@@ -111,6 +123,9 @@ const isMusicPlaying = ref(false)
 const secretRevealed = ref(false)
 const avatarSpinning = ref(false)
 const toastShow = ref(false)
+const dreamOpen = ref(false)
+const dreamMode = ref('pure')
+const dreamProgress = ref(0)
 
 const SPY_TARGETS = ['top', 'about', 'sites', 'mmd', 'extras']
 let reducedMotion = false
@@ -119,8 +134,96 @@ let clickTimes = []
 let keyBuffer = ''
 let toastTimer = null
 let spinTimer = null
+let dreamProgressTimer = null
+let dreamFinishTimer = null
 let observer = null
 const cleanupPointerListeners = []
+
+function clearDreamTimers() {
+  if (dreamProgressTimer) { window.clearInterval(dreamProgressTimer); dreamProgressTimer = null }
+  if (dreamFinishTimer) { window.clearTimeout(dreamFinishTimer); dreamFinishTimer = null }
+}
+
+function closeDreamStage() {
+  clearDreamTimers()
+  dreamOpen.value = false
+}
+
+function onToggleMusicFromDream() {
+  topbarRef.value?.toggleMusic()
+}
+
+function openDreamStage(mode = 'pure') {
+  clearDreamTimers()
+  dreamMode.value = mode === 'loading' ? 'loading' : 'pure'
+  dreamOpen.value = true
+  if (dreamMode.value === 'loading') {
+    dreamProgress.value = 12
+    dreamProgressTimer = window.setInterval(() => {
+      if (dreamProgress.value < 92) {
+        dreamProgress.value = Math.min(92, dreamProgress.value + 4 + Math.random() * 5)
+      }
+    }, 110)
+    dreamFinishTimer = window.setTimeout(() => {
+      clearDreamTimers()
+      dreamProgress.value = 100
+      dreamFinishTimer = window.setTimeout(() => {
+        dreamOpen.value = false
+      }, 280)
+    }, 2400)
+  }
+}
+
+function maybeStartColdPreloader() {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('dream') === '1') {
+    openDreamStage('pure')
+    return
+  }
+  if (params.get('loading') === '1') {
+    openDreamStage('loading')
+    return
+  }
+  if (reducedMotion) return
+  const still = document.querySelector('#wallpaper img')
+  const stillReady = !still || (still.complete && still.naturalWidth > 0)
+  if (stillReady && document.readyState === 'complete') return
+
+  clearDreamTimers()
+  dreamMode.value = 'loading'
+  dreamProgress.value = 18
+  dreamOpen.value = true
+  const openedAt = performance.now()
+  let completed = false
+
+  dreamProgressTimer = window.setInterval(() => {
+    if (!completed && dreamProgress.value < 90) {
+      dreamProgress.value = Math.min(90, dreamProgress.value + (90 - dreamProgress.value) * 0.16)
+    }
+  }, 90)
+
+  const finishColdLoad = () => {
+    if (completed) return
+    completed = true
+    const elapsed = performance.now() - openedAt
+    const wait = Math.max(0, 720 - elapsed)
+    dreamFinishTimer = window.setTimeout(() => {
+      clearDreamTimers()
+      dreamProgress.value = 100
+      dreamFinishTimer = window.setTimeout(() => {
+        dreamOpen.value = false
+      }, 240)
+    }, wait)
+  }
+
+  if (still && !still.complete) {
+    still.addEventListener('load', finishColdLoad, { once: true })
+    still.addEventListener('error', finishColdLoad, { once: true })
+  } else {
+    window.addEventListener('load', finishColdLoad, { once: true })
+  }
+  window.setTimeout(finishColdLoad, 4200)
+}
 
 function setClearMode(val) {
   clearMode = val
@@ -192,7 +295,9 @@ function onFontChange() {
 
 function onKeyDown(e) {
   if (e.key === 'Escape') {
-    if (mmdRef.value?.isLightboxOpen()) {
+    if (dreamOpen.value) {
+      closeDreamStage()
+    } else if (mmdRef.value?.isLightboxOpen()) {
       mmdRef.value.closeLightbox()
     } else if (clearMode) {
       setClearMode(false)
@@ -219,7 +324,7 @@ function onKeyDown(e) {
 function setupInteractiveHover() {
   if (reducedMotion || !window.matchMedia('(hover: hover)').matches) return
   const FLAT_WIDE_SELECTOR =
-    '.about-banner, .skill-panel, .noir-arg-card, .creator-portal-card, .shelf-card, .tile-card.is-wide'
+    '.about-banner, .skill-panel, .noir-arg-card, .creator-portal-card, .shelf-card, .tile-card.is-wide, .dream-portal-card'
 
   let activeCard = null
   let activeMag = null
@@ -303,9 +408,11 @@ onMounted(() => {
   }
 
   setupInteractiveHover()
+  maybeStartColdPreloader()
 })
 
 onBeforeUnmount(() => {
+  clearDreamTimers()
   window.removeEventListener('scroll', updateScrollState)
   document.removeEventListener('keydown', onKeyDown)
   if (observer) observer.disconnect()

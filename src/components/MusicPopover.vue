@@ -154,7 +154,7 @@ function commitSeek(event) {
   preview.value = null
 }
 
-defineExpose({ startPlayback: () => playTrack(trackIndex.value, { openOnError: true }), dismissResume })
+defineExpose({ startPlayback: () => playTrack(trackIndex.value, { openOnError: true }), togglePlay, dismissResume })
 </script>
 
 <style scoped>

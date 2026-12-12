@@ -166,9 +166,56 @@
         </div>
       </div>
     </div>
+
+    <!-- 专属无进度条破碎玻璃×电台纯享舞台入口 -->
+    <article class="dream-portal-card interactive-card reveal" style="--reveal-delay: 140ms">
+      <div class="dream-portal-preview" aria-hidden="true" @click="$emit('open-dream', 'pure')">
+        <div class="dream-mini-aurora"></div>
+        <svg class="dream-mini-waves" viewBox="0 0 260 120" fill="none">
+          <path d="M0 54 Q32 42 64 54 T128 54 T192 54 T260 54" stroke="#7ee7e0" stroke-opacity="0.52" stroke-width="1.4" />
+          <path d="M0 68 Q34 80 68 68 T136 68 T204 68 T260 68" stroke="#f9a8d4" stroke-opacity="0.48" stroke-width="1.4" />
+          <polygon points="22,22 36,14 29,34" fill="rgba(255,255,255,0.22)" stroke="#7ee7e0" stroke-width="0.9" />
+          <polygon points="224,26 242,18 238,40 220,36" fill="rgba(249,168,212,0.2)" stroke="#f9a8d4" stroke-width="0.9" />
+          <polygon points="34,96 48,88 42,108" fill="rgba(254,240,138,0.18)" stroke="#fef08a" stroke-width="0.8" />
+          <polygon points="218,92 234,84 228,104" fill="rgba(167,243,236,0.18)" stroke="#ffffff" stroke-opacity="0.65" stroke-width="0.8" />
+        </svg>
+        <div class="dream-mini-feather">
+          <video
+            src="/dream/byakuya-pingpong.mp4"
+            poster="/dream/poster.webp"
+            autoplay
+            muted
+            loop
+            playsinline
+          ></video>
+        </div>
+        <span class="dream-mini-fm"><i></i>FM 74.08 MHz</span>
+      </div>
+
+      <div class="dream-portal-body">
+        <div class="dream-portal-tags">
+          <span class="dream-portal-badge is-main">无进度条纯享舞台</span>
+          <span class="dream-portal-badge">4款极简氛围随机切换</span>
+          <span class="dream-portal-badge">随白昼/星夜切换</span>
+        </div>
+        <h3 class="dream-portal-title">星屑白夜 · 无进度条动态纯享屏</h3>
+        <p class="dream-portal-desc">每次打开随机切换「极简碎璃 / 深夜电台 / 雨窗碎光 / 静谧星轨」4种克制氛围，全屏无进度条，也可随时手动换款并联动右上角八音盒静静欣赏。</p>
+      </div>
+
+      <div class="dream-portal-actions">
+        <button id="openDreamPureBtn" class="dream-launch-btn is-primary has-swap" type="button" @click="$emit('open-dream', 'pure')">
+          <span>进入无进度条纯享</span>
+          <span class="swap-arrow is-right" aria-hidden="true"><span>→</span><span>→</span></span>
+        </button>
+        <button id="openDreamLoadingBtn" class="dream-launch-btn" type="button" @click="$emit('open-dream', 'loading')">
+          预览开屏加载版
+        </button>
+      </div>
+    </article>
   </section>
 </template>
 
 <script setup>
 import extrasData from '../data/extras.json'
+defineEmits(['open-dream'])
 </script>
