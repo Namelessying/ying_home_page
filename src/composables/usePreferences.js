@@ -1,9 +1,11 @@
 import { reactive, watch } from 'vue'
 import musicData from '../data/music.json'
+import { bindAppearance } from './appearance'
 
 const STORAGE_KEY = 'ying_home_v4_prefs'
 
 const DEFAULTS = {
+  appearance: 'system',
   brightness: 75,
   glassBlur: 18,
   dofEnabled: true,
@@ -24,6 +26,14 @@ function readStored() {
 }
 
 const prefs = reactive({ ...DEFAULTS, ...readStored() })
+
+if (!['light', 'dark', 'system'].includes(prefs.appearance)) prefs.appearance = 'system'
+
+const scheme = window.matchMedia?.('(prefers-color-scheme: dark)')
+watch(() => prefs.appearance, (mode, previous, onCleanup) => {
+  const cleanup = bindAppearance(scheme, mode, document.documentElement)
+  if (cleanup) onCleanup(cleanup)
+}, { immediate: true })
 
 function persist() {
   try {
@@ -58,6 +68,7 @@ watch(prefs, persist, { deep: true })
 
 export function usePreferences() {
   const resetVisuals = () => {
+    prefs.appearance = DEFAULTS.appearance
     prefs.brightness = DEFAULTS.brightness
     prefs.glassBlur = DEFAULTS.glassBlur
     prefs.dofEnabled = DEFAULTS.dofEnabled
