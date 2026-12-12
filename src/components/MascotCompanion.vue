@@ -14,7 +14,7 @@
         @click.stop="onPoke"
       >
         <span class="mascot-note" aria-hidden="true">♪</span>
-        <img class="mascot-img" :src="profile.mascotImg" alt="初音小看板" />
+        <img v-if="!prefs.mascotHidden" class="mascot-img" :src="profile.mascotImg" alt="初音小看板" decoding="async" fetchpriority="low" />
       </button>
       <button
         id="mascotHideBtn"

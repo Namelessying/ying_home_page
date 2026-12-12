@@ -1,5 +1,5 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { conserveData } from './mediaNetwork.js'
+import { connection, conserveData } from './mediaNetwork.js'
 import { readPlayback, trackKey, usePlaybackProgress } from './usePlaybackProgress.js'
 
 export function useMusicPlayer(data, prefs, open, emit) {
@@ -17,6 +17,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
   const problem = ref('')
   const listNote = ref('')
   let audio, prepared, controller, idle, nextTimer, deadline
+  let poster
   let generation = 0
   let restore = prefs.neteaseEnabled && savedIndex >= local.length
 
@@ -35,6 +36,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
     if (!player) return
     player.onplaying = player.onwaiting = player.onpause = player.onended = player.onerror = null
     player.onloadedmetadata = player.ondurationchange = player.ontimeupdate = null
+    player.onprogress = null
     player.pause()
     player.removeAttribute('src')
     player.load()
@@ -50,12 +52,17 @@ export function useMusicPlayer(data, prefs, open, emit) {
   }
 
   function warmCurrent() {
-    if (audio || restore || document.hidden || conserveData() || currentTrack.value.source !== '本地') return
+    if (audio || restore || document.hidden || currentTrack.value.source !== '本地') return
+    const net = connection()
+    if (conserveData() && !(open.value && !net?.saveData && net?.effectiveType === '3g')) return
     audio = prepare(currentTrack.value, 'metadata')
     progress.attach(audio)
   }
 
   function scheduleWarmup() {
+    window.removeEventListener('load', scheduleWarmup)
+    poster?.removeEventListener('load', scheduleWarmup)
+    if (idle != null) return
     if (window.requestIdleCallback) idle = window.requestIdleCallback(warmCurrent, { timeout: 2500 })
     else idle = window.setTimeout(warmCurrent, 800)
   }
@@ -114,7 +121,8 @@ export function useMusicPlayer(data, prefs, open, emit) {
         else if (openOnError) emit('open-self')
         return
       }
-      if (!cloud && !direct && [2, 3, 4].includes(player.error?.code)) {
+      if (!cloud && !direct && (error?.name === 'TimeoutError' || [2, 3, 4].includes(player.error?.code))) {
+        progress.checkpoint(true)
         return playTrack(index, { openOnError, automatic, direct: true })
       }
       stop()
@@ -132,21 +140,26 @@ export function useMusicPlayer(data, prefs, open, emit) {
       clearTimeout(nextTimer)
       nextTimer = window.setTimeout(warmNext, 8000)
     }
+    function watchBuffer() {
+      if (!valid() || state.value !== 'loading') return
+      clearTimeout(deadline)
+      deadline = window.setTimeout(() => {
+        if (valid() && state.value === 'loading') fail({ name: 'TimeoutError' })
+      }, cloud ? 12000 : direct ? 15000 : 8000)
+    }
     player.onplaying = playing
+    player.onprogress = cloud ? null : watchBuffer
     player.onwaiting = () => {
       if (!valid() || player.paused) return
       state.value = 'loading'
-      if (cloud) {
-        clearTimeout(deadline)
-        deadline = window.setTimeout(fail, 12000)
-      }
+      watchBuffer()
     }
     player.onpause = () => {
       if (valid() && player.paused && !player.ended && !player.error) stop(!document.hidden)
     }
     player.onended = () => { if (valid()) playTrack(index + 1, { automatic: true }) }
     player.onerror = () => { if (player.error) fail(player.error) }
-    if (cloud) deadline = window.setTimeout(fail, 12000)
+    watchBuffer()
     player.play().then(playing).catch(fail)
   }
 
@@ -234,8 +247,13 @@ export function useMusicPlayer(data, prefs, open, emit) {
     document.addEventListener('visibilitychange', onVisibilityChange)
     if (!restore) restorePlayback()
     if (prefs.neteaseEnabled) loadNeteasePlaylist()
-    if (document.readyState === 'complete') scheduleWarmup()
-    else window.addEventListener('load', scheduleWarmup, { once: true })
+    // A slow avatar or gallery should not hold up the first song.
+    poster = document.querySelector?.('#wallpaper .bg-poster')
+    if (poster?.complete || document.readyState === 'complete') scheduleWarmup()
+    else {
+      poster?.addEventListener('load', scheduleWarmup, { once: true })
+      window.addEventListener('load', scheduleWarmup, { once: true })
+    }
   })
   onBeforeUnmount(() => {
     saveOnLeave()
@@ -244,6 +262,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
     controller?.abort()
     controller = null
     window.removeEventListener('load', scheduleWarmup)
+    poster?.removeEventListener('load', scheduleWarmup)
     if (window.cancelIdleCallback) window.cancelIdleCallback(idle)
     else clearTimeout(idle)
     stop()
