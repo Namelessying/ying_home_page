@@ -51,7 +51,7 @@ test('high latency alone does not rule out desktop video, but data saving always
   assert.equal(allowWallpaper({ effectiveType: '4g', saveData: true }, true), false)
 })
 
-function player(t, saved = {}, playback = null) {
+function player(t, saved = {}, playback = null, resolver) {
   const sounds = []
   const prefs = reactive({ trackIndex: 0, volume: 65, neteaseEnabled: false, ...saved })
   const open = ref(false)
@@ -90,7 +90,7 @@ function player(t, saved = {}, playback = null) {
   }
   let p
   const app = createRenderer({ createComment: () => ({}), insert() {}, remove() {}, parentNode() {}, nextSibling() {} })
-    .createApp({ setup() { p = useMusicPlayer(data, prefs, open, (...args) => events.push(args)); return () => null } })
+    .createApp({ setup() { p = useMusicPlayer(data, prefs, open, (...args) => events.push(args), resolver); return () => null } })
   app.mount({})
   t.after(() => {
     app.unmount()
@@ -572,4 +572,92 @@ test('cloud buffers extend the deadline and offline pause cancels recovery', asy
   p.hooks.online()
   assert.equal(p.sounds.length, 1)
   assert.equal(p.state.value, 'paused')
+})
+
+function failSource(p) {
+  const song = p.sounds.at(-1)
+  song.error = { code: 4 }
+  song.onerror()
+}
+
+test('third source is lazy, retains playback position and is excluded from production', async t => {
+  const requests = []
+  const p = player(t, { neteaseEnabled: true }, null, async id => {
+    requests.push(id)
+    return 'https://m701.music.126.net/song.mp3'
+  })
+  p.ctx.respond(remote)
+  await tick()
+  p.playTrack(3)
+  p.sounds[0].metadata()
+  p.sounds[0].onplaying()
+  p.sounds[0].currentTime = 70
+  p.sounds[0].ontimeupdate()
+  failSource(p)
+  assert.deepEqual(requests, [])
+  failSource(p)
+  await tick()
+  assert.deepEqual(requests, ['1'])
+  assert.equal(p.sounds[2].src, 'https://m701.music.126.net/song.mp3')
+  p.sounds[2].metadata()
+  assert.equal(p.sounds[2].currentTime, 70)
+  failSource(p)
+  assert.equal(p.state.value, 'error')
+  for (const name of readdirSync('dist/assets').filter(name => name.endsWith('.js'))) {
+    assert.doesNotMatch(read('dist/assets/' + name), /xfabe\.com/)
+  }
+})
+
+for (const action of ['switch', 'pause', 'opt out']) {
+  test('pending resolution cannot override ' + action, async t => {
+    let finish, signal
+    const p = player(t, { neteaseEnabled: true }, null, (_, requestSignal) => {
+      signal = requestSignal
+      return new Promise(resolve => { finish = resolve })
+    })
+    p.ctx.respond(remote)
+    await tick()
+    p.playTrack(3)
+    failSource(p)
+    failSource(p)
+    if (action === 'switch') p.playTrack(4)
+    if (action === 'pause') p.togglePlay()
+    if (action === 'opt out') {
+      p.prefs.neteaseEnabled = false
+      p.onNeteaseToggle()
+    }
+    assert.ok(signal.aborted)
+    const count = p.sounds.length
+    finish('https://m701.music.126.net/stale.mp3')
+    await tick()
+    assert.equal(p.sounds.length, count)
+  })
+}
+
+test('natural playback skips at most three unplayable cloud songs', async t => {
+  const p = player(t, { neteaseEnabled: true })
+  p.ctx.respond([...remote, ...remote, ...remote])
+  await tick()
+  p.playTrack(2)
+  p.sounds[0].onended()
+  for (let i = 3; i <= 6; i++) {
+    assert.equal(p.trackIndex.value, i)
+    failSource(p)
+    failSource(p)
+  }
+  assert.equal(p.state.value, 'error')
+  assert.equal(p.trackIndex.value, 6)
+})
+
+test('a song that started is never skipped even if it breaks before its first timeupdate', async t => {
+  const p = player(t, { neteaseEnabled: true })
+  p.ctx.respond(remote)
+  await tick()
+  p.playTrack(2)
+  p.sounds[0].onended()
+  p.sounds[1].onplaying()
+  failSource(p)
+  failSource(p)
+  assert.equal(p.trackIndex.value, 3)
+  assert.equal(p.state.value, 'error')
 })
