@@ -1,12 +1,17 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { conserveData } from './mediaNetwork.js'
+import { readPlayback, trackKey, usePlaybackProgress } from './usePlaybackProgress.js'
 
 export function useMusicPlayer(data, prefs, open, emit) {
   const local = data.localTracks
   const playlist = ref([...local])
-  const savedIndex = Number.isInteger(prefs.trackIndex) && prefs.trackIndex >= 0 ? prefs.trackIndex : 0
+  const saved = readPlayback()
+  const cloudId = saved?.key.startsWith('netease:') ? saved.key.slice(8) : ''
+  const previous = Number.isInteger(prefs.trackIndex) && prefs.trackIndex >= 0 ? prefs.trackIndex : 0
+  const savedIndex = !saved ? previous : cloudId ? local.length : Math.max(0, local.findIndex(t => trackKey(t) === saved.key))
   const trackIndex = ref(savedIndex < local.length ? savedIndex : 0)
   const currentTrack = computed(() => playlist.value[trackIndex.value])
+  const progress = usePlaybackProgress(currentTrack)
   const state = ref('paused')
   const active = computed(() => ['loading', 'playing'].includes(state.value))
   const problem = ref('')
@@ -14,6 +19,12 @@ export function useMusicPlayer(data, prefs, open, emit) {
   let audio, prepared, controller, idle, nextTimer, deadline
   let generation = 0
   let restore = prefs.neteaseEnabled && savedIndex >= local.length
+
+  function restorePlayback() {
+    if (!saved || saved.key !== trackKey(currentTrack.value)) return
+    progress.reset(saved)
+    if (saved.autoplay === true) playTrack(trackIndex.value, { automatic: true })
+  }
 
   function syncVolume() {
     const level = Number(prefs.volume)
@@ -23,22 +34,25 @@ export function useMusicPlayer(data, prefs, open, emit) {
   function release(player) {
     if (!player) return
     player.onplaying = player.onwaiting = player.onpause = player.onended = player.onerror = null
+    player.onloadedmetadata = player.ondurationchange = player.ontimeupdate = null
     player.pause()
     player.removeAttribute('src')
     player.load()
   }
 
   // Promote the same element on play. Never assign src again to resume a buffered track.
-  function prepare(track, preload) {
+  function prepare(track, preload, direct = false) {
     const player = new Audio()
     player.preload = preload
-    player.src = track.url
+    // One network retry on the same original asset, outside the media worker.
+    player.src = direct ? track.url + '?direct=1' : track.url
     return player
   }
 
   function warmCurrent() {
     if (audio || restore || document.hidden || conserveData() || currentTrack.value.source !== '本地') return
     audio = prepare(currentTrack.value, 'metadata')
+    progress.attach(audio)
   }
 
   function scheduleWarmup() {
@@ -52,7 +66,8 @@ export function useMusicPlayer(data, prefs, open, emit) {
     if (next.source === '本地' && next !== currentTrack.value) prepared = prepare(next, 'metadata')
   }
 
-  function stop() {
+  function stop(manual = false) {
+    if (manual) progress.checkpoint(false)
     generation++
     clearTimeout(nextTimer)
     clearTimeout(deadline)
@@ -61,25 +76,27 @@ export function useMusicPlayer(data, prefs, open, emit) {
     audio?.pause()
   }
 
-  function playTrack(idx, openOnError = false) {
+  function playTrack(idx, { openOnError = false, automatic = false, direct = false } = {}) {
     const n = playlist.value.length
     const index = (idx + n) % n
-    if (index === trackIndex.value && active.value) return
+    if (index === trackIndex.value && active.value && !direct) return
     const track = playlist.value[index]
     const changed = index !== trackIndex.value
     restore = false
     const attempt = ++generation
     clearTimeout(nextTimer)
     clearTimeout(deadline)
-    if (!audio || changed || audio.error || state.value === 'error') {
-      release(audio)
-      const reuse = prepared && !prepared.error && prepared.getAttribute('src') === track.url
-      if (!reuse) release(prepared)
-      audio = reuse ? prepared : prepare(track, 'auto')
-      prepared = null
-    }
+    if (changed) progress.reset()
     trackIndex.value = prefs.trackIndex = index
     prefs.neteaseTrackId = track.id || ''
+    if (!audio || changed || audio.error || state.value === 'error' || direct) {
+      release(audio)
+      const reuse = !direct && prepared && !prepared.error && prepared.getAttribute('src') === track.url
+      if (!reuse) release(prepared)
+      audio = reuse ? prepared : prepare(track, 'auto', direct)
+      prepared = null
+      progress.attach(audio)
+    }
     problem.value = ''
     syncVolume()
     state.value = 'loading'
@@ -89,10 +106,20 @@ export function useMusicPlayer(data, prefs, open, emit) {
     const cloud = track.source === '网易云'
     function fail(error) {
       if (!valid()) return
+      if (error?.name === 'NotAllowedError') {
+        stop()
+        state.value = 'blocked'
+        problem.value = '浏览器需要你点一下播放键才能放音。'
+        if (automatic && !open.value) emit('resume-required', track.title)
+        else if (openOnError) emit('open-self')
+        return
+      }
+      if (!cloud && !direct && [2, 3, 4].includes(player.error?.code)) {
+        return playTrack(index, { openOnError, automatic, direct: true })
+      }
       stop()
       state.value = 'error'
-      problem.value = error?.name === 'NotAllowedError' ? '请再点一次播放以允许浏览器放音。'
-        : cloud ? '这首歌的外部音源暂不可用，可切歌或返回本地音乐。'
+      problem.value = cloud ? '这首歌的外部音源暂不可用，可切歌或返回本地音乐。'
         : '音频加载失败，请检查网络后重试，或切换曲目。'
       if (openOnError) emit('open-self')
     }
@@ -100,6 +127,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
       if (!valid() || player.paused || state.value === 'playing') return
       clearTimeout(deadline)
       state.value = 'playing'
+      progress.checkpoint(true)
       emit('playing-change', true)
       clearTimeout(nextTimer)
       nextTimer = window.setTimeout(warmNext, 8000)
@@ -114,16 +142,16 @@ export function useMusicPlayer(data, prefs, open, emit) {
       }
     }
     player.onpause = () => {
-      if (valid() && player.paused && !player.ended) stop()
+      if (valid() && player.paused && !player.ended && !player.error) stop(!document.hidden)
     }
-    player.onended = () => { if (valid()) playTrack(index + 1) }
+    player.onended = () => { if (valid()) playTrack(index + 1, { automatic: true }) }
     player.onerror = () => { if (player.error) fail(player.error) }
     if (cloud) deadline = window.setTimeout(fail, 12000)
     player.play().then(playing).catch(fail)
   }
 
   function togglePlay() {
-    if (active.value) stop()
+    if (active.value) stop(true)
     else playTrack(trackIndex.value)
   }
 
@@ -149,11 +177,13 @@ export function useMusicPlayer(data, prefs, open, emit) {
       if (!mapped.length) throw new Error('empty playlist')
       playlist.value = [...local, ...mapped]
       if (restore) {
-        const pos = prefs.neteaseTrackId
-          ? mapped.findIndex(t => t.id === prefs.neteaseTrackId)
+        const id = cloudId || prefs.neteaseTrackId
+        const pos = id
+          ? mapped.findIndex(t => t.id === id)
           : savedIndex - local.length
         trackIndex.value = pos >= 0 && pos < mapped.length ? local.length + pos : 0
         restore = false
+        restorePlayback()
       }
       listNote.value = '已追加' + mapped.length + '首网易云曲目，部分音源可能无法播放。'
     } catch {
@@ -181,6 +211,8 @@ export function useMusicPlayer(data, prefs, open, emit) {
       audio = null
       problem.value = ''
       trackIndex.value = 0
+      progress.reset()
+      progress.checkpoint(false)
     }
     playlist.value = [...local]
     prefs.trackIndex = trackIndex.value
@@ -191,12 +223,24 @@ export function useMusicPlayer(data, prefs, open, emit) {
 
   watch(open, visible => { if (visible) warmCurrent() })
   watch(() => prefs.volume, syncVolume)
+  function saveOnLeave() {
+    if (active.value) progress.checkpoint(true)
+  }
+  function onVisibilityChange() {
+    if (document.hidden) saveOnLeave()
+  }
   onMounted(() => {
+    window.addEventListener('pagehide', saveOnLeave)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    if (!restore) restorePlayback()
     if (prefs.neteaseEnabled) loadNeteasePlaylist()
     if (document.readyState === 'complete') scheduleWarmup()
     else window.addEventListener('load', scheduleWarmup, { once: true })
   })
   onBeforeUnmount(() => {
+    saveOnLeave()
+    window.removeEventListener('pagehide', saveOnLeave)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
     controller?.abort()
     controller = null
     window.removeEventListener('load', scheduleWarmup)
@@ -206,5 +250,10 @@ export function useMusicPlayer(data, prefs, open, emit) {
     release(audio)
     release(prepared)
   })
-  return { playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle }
+  function dismissResume() {
+    problem.value = ''
+    stop(true)
+  }
+  return { playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle,
+    position: progress.position, duration: progress.duration, seek: progress.seek, dismissResume }
 }

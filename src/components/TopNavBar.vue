@@ -112,13 +112,13 @@
         <div class="callout-top">
           <div class="callout-eq" aria-hidden="true"><span></span><span></span><span></span></div>
           <div>
-            <h2 class="callout-title">要不要放点轻音乐？</h2>
-            <p class="callout-sub">精选3首舒缓轻音乐，之后点进不再提示</p>
+            <h2 class="callout-title">{{ resumeTitle ? '接着听上次的歌？' : '要不要放点轻音乐？' }}</h2>
+            <p class="callout-sub">{{ resumeTitle ? '《' + resumeTitle + '》已记住进度' : '精选3首轻音乐，下次打开接着听' }}</p>
           </div>
         </div>
         <div class="callout-actions">
-          <button id="calloutAcceptBtn" class="callout-btn primary" type="button" @click.stop="acceptCallout">开启轻音乐</button>
-          <button id="calloutDismissBtn" class="callout-btn ghost" type="button" @click.stop="dismissCalloutForever">暂时不用</button>
+          <button id="calloutAcceptBtn" class="callout-btn primary" type="button" @click.stop="acceptCallout">{{ resumeTitle ? '继续播放' : '轻启八音盒' }}</button>
+          <button id="calloutDismissBtn" class="callout-btn ghost" type="button" @click.stop="declineCallout">暂时不用</button>
         </div>
       </aside>
 
@@ -128,6 +128,7 @@
         :open="activePanel === 'music'"
         @close="closePanels"
         @open-self="activePanel = 'music'"
+        @resume-required="offerResume"
         @playing-change="$emit('playing-change', $event)"
       />
 
@@ -254,6 +255,7 @@ const navPillsRef = ref(null)
 const musicRef = ref(null)
 const activePanel = ref('')
 const calloutVisible = ref(false)
+const resumeTitle = ref('')
 const sliderStyle = ref({ width: '0px', transform: 'translateX(0px)' })
 
 const showCallout = computed(() => calloutVisible.value && activePanel.value !== 'music' && props.scrollY <= 240)
@@ -285,7 +287,18 @@ function togglePanel(name) {
 
 function dismissCalloutForever() {
   calloutVisible.value = false
+  resumeTitle.value = ''
   prefs.musicPromptDismissed = true
+}
+
+function offerResume(title) {
+  resumeTitle.value = title
+  calloutVisible.value = true
+}
+
+function declineCallout() {
+  if (resumeTitle.value) musicRef.value?.dismissResume()
+  dismissCalloutForever()
 }
 
 function onMusicBtnClick() {
