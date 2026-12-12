@@ -1,8 +1,9 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { connection, conserveData } from './mediaNetwork.js'
 import { readPlayback, trackKey, usePlaybackProgress } from './usePlaybackProgress.js'
+import { localStudyResolver } from './musicResolver.js'
 
-export function useMusicPlayer(data, prefs, open, emit) {
+export function useMusicPlayer(data, prefs, open, emit, resolveSong = localStudyResolver()) {
   const local = data.localTracks
   const playlist = ref([...local])
   const saved = readPlayback()
@@ -17,6 +18,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
   const problem = ref('')
   const listNote = ref('')
   let audio, prepared, controller, idle, nextTimer, deadline
+  let resolving
   let poster
   let resumeOnline = false
   let generation = 0
@@ -82,7 +84,13 @@ export function useMusicPlayer(data, prefs, open, emit) {
     if (next.source === '本地' && next !== currentTrack.value) prepared = prepare(next, 'metadata')
   }
 
+  function cancelResolution() {
+    resolving?.abort()
+    resolving = null
+  }
+
   function stop(manual = false) {
+    cancelResolution()
     resumeOnline = false
     if (manual) progress.checkpoint(false)
     generation++
@@ -93,10 +101,11 @@ export function useMusicPlayer(data, prefs, open, emit) {
     audio?.pause()
   }
 
-  function playTrack(idx, { openOnError = false, automatic = false, direct = false, recovered = false } = {}) {
+  function playTrack(idx, { openOnError = false, automatic = false, direct = false, recovered = false, resolvedUrl = '', skips = 0 } = {}) {
     const n = playlist.value.length
     const index = (idx + n) % n
     if (index === trackIndex.value && active.value && !direct) return
+    cancelResolution()
     resumeOnline = false
     const track = playlist.value[index]
     const changed = index !== trackIndex.value
@@ -111,7 +120,9 @@ export function useMusicPlayer(data, prefs, open, emit) {
       release(audio)
       const reuse = !direct && prepared && !prepared.error && prepared.getAttribute('src') === track.url
       if (!reuse) release(prepared)
-      audio = reuse ? prepared : prepare(track, 'auto', direct)
+      audio = reuse ? prepared : resolvedUrl
+        ? prepare({ ...track, url: resolvedUrl }, 'auto')
+        : prepare(track, 'auto', direct)
       prepared = null
       progress.attach(audio)
     }
@@ -123,6 +134,41 @@ export function useMusicPlayer(data, prefs, open, emit) {
     const valid = () => attempt === generation && player === audio
     const cloud = track.source === '网易云'
     let started = false
+    function unavailable() {
+      // Only skip songs we reached by natural progression, never a manual choice,
+      // an interrupted stream or a saved song. Bound consecutive requests.
+      if (cloud && skips > 0 && !started && !progress.position.value && navigator.onLine !== false) {
+        return playTrack(index + 1, { automatic: true, skips: skips - 1 })
+      }
+      stop()
+      state.value = 'error'
+      problem.value = cloud ? '这首歌的外部音源暂不可用，可切歌或返回本地音乐。'
+        : '音频加载失败，请检查网络后重试，或切换曲目。'
+      if (openOnError) emit('open-self')
+    }
+
+    async function tryResolver() {
+      progress.checkpoint(true)
+      const token = ++generation
+      clearTimeout(deadline)
+      clearTimeout(nextTimer)
+      player.pause()
+      state.value = 'loading'
+      emit('playing-change', false)
+      const request = new AbortController()
+      resolving = request
+      const timeout = window.setTimeout(() => request.abort(), 6000)
+      let url
+      try {
+        url = await resolveSong(track.id, request.signal)
+      } catch { /* Fall through to the ordinary unavailable state. */ }
+      finally { clearTimeout(timeout) }
+      if (generation !== token || resolving !== request) return
+      resolving = null
+      if (!url || request.signal.aborted) return unavailable()
+      playTrack(index, { openOnError, automatic, direct: true, recovered: true, resolvedUrl: url, skips })
+    }
+
     function fail(error) {
       if (!valid()) return
       if (error?.name === 'NotAllowedError') {
@@ -147,27 +193,27 @@ export function useMusicPlayer(data, prefs, open, emit) {
         resumeOnline = true
         return
       }
-      // Retry the same song, never advance the playlist on a failed stream.
+      // Retry the same song before declaring its sources unavailable.
       // A fallback that already played can be reopened once after an interruption.
       if (cloud && cloudFallback(track) && (!direct || (started && !recovered)) &&
           (error?.name === 'TimeoutError' || error?.name === 'NotSupportedError' ||
            [2, 3, 4].includes(player.error?.code))) {
         progress.checkpoint(true)
-        return playTrack(index, { openOnError, automatic, direct: true, recovered: direct })
+        return playTrack(index, { openOnError, automatic, direct: true, recovered: direct, skips })
       }
       if (!cloud && !direct && (error?.name === 'TimeoutError' || [2, 3, 4].includes(player.error?.code))) {
         progress.checkpoint(true)
         return playTrack(index, { openOnError, automatic, direct: true })
       }
-      stop()
-      state.value = 'error'
-      problem.value = cloud ? '这首歌的外部音源暂不可用，可切歌或返回本地音乐。'
-        : '音频加载失败，请检查网络后重试，或切换曲目。'
-      if (openOnError) emit('open-self')
+      if (cloud && direct && !resolvedUrl && resolveSong && cloudFallback(track)) {
+        return tryResolver()
+      }
+      unavailable()
     }
     function playing() {
       if (!valid() || player.paused || state.value === 'playing') return
       clearTimeout(deadline)
+      skips = 0
       started = true
       state.value = 'playing'
       progress.checkpoint(true)
@@ -198,7 +244,7 @@ export function useMusicPlayer(data, prefs, open, emit) {
         fail({ name: 'TimeoutError' })
         return
       }
-      playTrack(index + 1, { automatic: true })
+      playTrack(index + 1, { automatic: true, skips: 3 })
     }
     player.onerror = () => { if (player.error) fail(player.error) }
     watchBuffer()
