@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { runInNewContext } from 'node:vm'
+import { test } from 'node:test'
+import { createRenderer, nextTick, reactive, ref } from 'vue'
+import { useMusicPlayer } from '../src/composables/useMusicPlayer.js'
+
+const read = path => readFileSync(path, 'utf8')
+const data = JSON.parse(read('src/data/music.json'))
+const tick = () => new Promise(resolve => setImmediate(resolve))
+
+test('production media are byte-identical, versioned and shared by preload and picture', () => {
+  const files = readdirSync('dist/media')
+  const originals = new Set(readdirSync('public', { recursive: true })
+    .filter(path => /\.(mp3|webm|woff2|webp|png|jpe?g)$/i.test(path))
+    .map(path => createHash('sha256').update(readFileSync('public/' + path)).digest('hex')))
+  for (const file of files) {
+    const hash = createHash('sha256').update(readFileSync('dist/media/' + file)).digest('hex')
+    assert.ok(originals.has(hash), file)
+    assert.equal(file.split('.').at(-2), hash.slice(0, 16))
+  }
+  const main = read('dist/index.html')
+  const js = read('dist/assets/' + readdirSync('dist/assets').find(file => file.endsWith('.js')))
+  for (const file of ['poster', 'image']) {
+    const url = '/media/' + files.find(name => name.startsWith(file + '.'))
+    assert.ok(main.includes('href="' + url + '"'))
+    for (const prefix of ['', 'friends/', 'messageboard/']) {
+      const html = read('dist/' + prefix + 'index.html')
+      assert.ok(html.includes((file === 'poster' ? 'src' : 'srcset') + '="' + url + '"'))
+      assert.doesNotMatch(html, /\/img\/wallpaper|\/fonts\/local-fonts.css/)
+    }
+  }
+  const av = files.filter(file => /\.(mp3|webm)$/.test(file))
+  assert.equal(av.length, data.localTracks.length + 1)
+  for (const file of av) assert.ok(js.includes('/media/' + file))
+  assert.doesNotMatch(js, /\/img\/wallpaper|\/music\/[^"]+\.mp3/)
+  assert.equal(new Set([...main.matchAll(/Plus Jakarta Sans.*?url\("(.+?)"\)/g)].map(m => m[1])).size, 1)
+})
+
+function player(t, saved = {}) {
+  const sounds = []
+  const prefs = reactive({ trackIndex: 0, volume: 65, neteaseEnabled: false, ...saved })
+  const open = ref(false)
+  const ctx = { window: { setTimeout, clearTimeout, removeEventListener() {},
+    requestIdleCallback(fn) { ctx.warm = fn }, cancelIdleCallback() {} },
+    document: { readyState: 'complete', hidden: false },
+    Audio: class {
+      constructor() { sounds.push(this) }
+      getAttribute() { return this.src }
+      removeAttribute() { this.src = '' }
+      play() { this.paused = false; return new Promise((ok, fail) => Object.assign(this, { ok, fail })) }
+      pause() { this.paused = true }
+      load() {}
+    },
+    fetch: (_, { signal }) => new Promise(resolve => {
+      ctx.signal = signal
+      ctx.respond = items => resolve({ ok: true, json: async () => items })
+    })
+  }
+  const net = { saveData: false }
+  const original = new Map()
+  for (const [target, key, value] of [...Object.keys(ctx).map(k => [globalThis, k, ctx[k]]), [navigator, 'connection', net]]) {
+    original.set(key, [target, Object.getOwnPropertyDescriptor(target, key)])
+    Object.defineProperty(target, key, { configurable: true, value })
+  }
+  let p
+  const app = createRenderer({ createComment: () => ({}), insert() {}, remove() {}, parentNode() {}, nextSibling() {} })
+    .createApp({ setup() { p = useMusicPlayer(data, prefs, open, () => {}); return () => null } })
+  app.mount({})
+  t.after(() => {
+    app.unmount()
+    for (const [key, [target, desc]] of original) {
+      if (desc) Object.defineProperty(target, key, desc)
+      else delete target[key]
+    }
+  })
+  return { ...p, sounds, prefs, open, ctx, net }
+}
+
+test('save-data, idle preload, resume, selected track reuse, rapid switches', async t => {
+  const p = player(t)
+  p.net.saveData = true
+  p.ctx.warm()
+  assert.equal(p.sounds.length, 0)
+  p.net.saveData = false
+  p.open.value = true
+  await nextTick()
+  assert.equal(p.sounds[0].preload, 'metadata')
+  p.togglePlay()
+  p.sounds[0].ok()
+  await tick()
+  assert.equal(p.state.value, 'playing')
+  p.playTrack(0)
+  p.togglePlay()
+  p.togglePlay()
+  assert.equal(p.sounds.length, 1)
+  p.playTrack(1)
+  p.sounds[0].fail(new Error('interrupted'))
+  p.sounds[1].ok()
+  await tick()
+  assert.equal(p.problem.value, '')
+  assert.equal(p.currentTrack.value.title, 'Memories')
+  assert.equal(p.state.value, 'playing')
+})
+
+const remote = [1, 2].map(id => ({ name: 'cloud' + id, url: 'https://example.org/api?id=' + id }))
+
+test('late response after opt-out cannot restore cloud tracks', async t => {
+  const p = player(t)
+  p.prefs.neteaseEnabled = true
+  const pending = p.onNeteaseToggle()
+  p.prefs.neteaseEnabled = false
+  p.onNeteaseToggle()
+  assert.equal(p.ctx.signal.aborted, true)
+  p.ctx.respond(remote)
+  await pending
+  assert.equal(p.playlist.value.length, 3)
+  assert.equal(p.listNote.value, '')
+})
+
+test('restore cloud choice by ID after reordering, recover from bad external audio', async t => {
+  const p = player(t, { neteaseEnabled: true, trackIndex: 4, neteaseTrackId: '1' })
+  p.ctx.respond(remote)
+  await tick()
+  assert.equal(p.currentTrack.value.title, 'cloud1')
+  p.togglePlay()
+  p.sounds[0].fail(new Error('404'))
+  await tick()
+  assert.match(p.problem.value, /外部音源/)
+  p.playTrack(0)
+  p.sounds[1].ok()
+  await tick()
+  assert.equal(p.state.value, 'playing')
+  assert.equal(p.problem.value, '')
+  assert.equal(p.prefs.neteaseTrackId, '')
+})
+
+test('a manual choice wins while loading a remembered playlist', async t => {
+  const p = player(t, { neteaseEnabled: true, trackIndex: 4 })
+  p.playTrack(1)
+  p.ctx.respond(remote)
+  await tick()
+  assert.equal(p.trackIndex.value, 1)
+})
+
+function worker() {
+  const handlers = {}
+  const memory = new Map()
+  const cache = {
+    match: async url => memory.get(url)?.clone(),
+    put: async (url, response) => memory.set(url, response),
+    keys: async () => [...memory.keys()].map(url => ({ url })),
+    delete: async key => memory.delete(key.url)
+  }
+  const self = { location: { origin: 'https://fixture.test' }, addEventListener: (n, f) => { handlers[n] = f } }
+  const ctx = { self, URL, Response, Blob, Headers, ReadableStream, caches: { open: async () => cache } }
+  runInNewContext(read('public/media-cache.js'), ctx)
+  return {
+    memory, ctx,
+    get(range, path = '/media/test.abcdefabcdef1234.mp3') {
+      const result = {}
+      handlers.fetch({
+        request: { method: 'GET', destination: 'audio', url: new URL(path, self.location.origin).href,
+          headers: new Headers(range ? { Range: range } : {}) },
+        waitUntil(p) { result.wait = p },
+        respondWith(p) { result.response = p }
+      })
+      return result
+    }
+  }
+}
+
+test('stream one complete 206, then serve normal, open-ended, suffix and invalid ranges offline', async () => {
+  const sw = worker()
+  sw.ctx.fetch = () => new Response('abcdef', { status: 206, headers: {
+    'Content-Range': 'bytes 0-5/6', 'Content-Length': '6', 'Content-Type': 'audio/mpeg' } })
+  const first = sw.get('bytes=0-')
+  assert.equal(await (await first.response).text(), 'abcdef')
+  await first.wait
+  assert.equal(sw.memory.size, 1)
+  sw.ctx.fetch = () => assert.fail('unexpected network request')
+  for (const [range, code, expected, header] of [
+    [null, 200, 'abcdef', null], ['bytes=1-3', 206, 'bcd', 'bytes 1-3/6'],
+    ['bytes=-2', 206, 'ef', 'bytes 4-5/6'], ['bytes=3-', 206, 'def', 'bytes 3-5/6'],
+    ['bytes=9-', 416, '', 'bytes */6']
+  ]) {
+    const response = await sw.get(range).response
+    assert.equal(response.status, code)
+    assert.equal(response.headers.get('content-range'), header)
+    assert.equal(await response.text(), expected)
+  }
+  assert.equal(sw.get('bytes=0-1,3-4').response, undefined)
+  assert.equal(sw.get(null, '/').response, undefined)
+  assert.equal(sw.get(null, 'https://other.test/media/test.abcdefabcdef1234.mp3').response, undefined)
+})
+
+test('partial responses, abandoned streams and truncated files are never persisted', async () => {
+  const sw = worker()
+  for (const [value, size, range] of [['abc', '3', 'bytes 0-2/6'], ['abc', '6', 'bytes 0-5/6']]) {
+    sw.ctx.fetch = () => new Response(value, { status: 206, headers: {
+      'Content-Range': range, 'Content-Length': size, 'Content-Type': 'audio/mpeg' } })
+    const load = sw.get('bytes=0-')
+    assert.equal(await (await load.response).text(), value)
+    await load.wait
+    assert.equal(sw.memory.size, 0)
+  }
+  sw.ctx.fetch = () => new Response('abcdef', { headers: { 'Content-Length': '6', 'Content-Type': 'audio/mpeg' } })
+  const abandoned = sw.get(null)
+  await (await abandoned.response).body.cancel()
+  await abandoned.wait
+  assert.equal(sw.memory.size, 0)
+})

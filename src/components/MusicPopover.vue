@@ -24,7 +24,7 @@
     <div class="now-playing">
       <div class="track-meta">
         <div class="track-name">{{ currentTrack.title }}</div>
-        <div class="track-artist">{{ currentTrack.artist }} · {{ isPlaying ? '正在播放' : '已暂停' }}</div>
+        <div class="track-artist">{{ currentTrack.artist }} · {{ labels[state] }}</div>
       </div>
       <div class="player-controls">
         <button class="ctrl-btn" type="button" aria-label="上一首" @click="playTrack(trackIndex - 1)">
@@ -33,10 +33,10 @@
         <button
           class="ctrl-btn primary"
           type="button"
-          :aria-label="isPlaying ? '暂停音乐' : '播放音乐'"
+          :aria-label="active ? '暂停音乐' : '播放音乐'"
           @click="togglePlay"
         >
-          <svg v-if="!isPlaying" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <svg v-if="!active" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
             <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14Z" />
           </svg>
           <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -59,17 +59,17 @@
         min="0"
         max="100"
         aria-label="音量调节"
-        @input="syncVolume"
       />
       <span class="setting-val">{{ prefs.volume }}%</span>
     </div>
 
-    <div class="track-list" role="listbox" aria-label="曲目列表">
+    <div class="track-list" role="group" aria-label="曲目列表">
       <button
         v-for="(track, idx) in playlist"
         :key="track.url + idx"
         class="track-row"
         :class="{ 'is-current': idx === trackIndex }"
+        :aria-current="idx === trackIndex ? 'true' : undefined"
         type="button"
         @click="playTrack(idx)"
       >
@@ -86,135 +86,27 @@
       />
       <span>同时加载我的网易云歌单（{{ musicData.netease.playlistId }}）</span>
     </label>
-    <p class="music-status-note">{{ statusNote }}</p>
-    <audio ref="audioRef" preload="none" @ended="playTrack(trackIndex + 1)"></audio>
+    <p class="music-status-note" role="status">{{ problem || listNote }}</p>
+    <div v-if="problem && currentTrack.source === '网易云'" class="music-fallback">
+      <button type="button" @click="playTrack(0)">播放本地音乐</button>
+      <a v-if="/^\d+$/.test(currentTrack.id)" :href="'https://music.163.com/#/song?id=' + currentTrack.id"
+         target="_blank" rel="noopener noreferrer">去网易云打开</a>
+    </div>
   </section>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { toRef } from 'vue'
 import musicData from '../data/music.json'
 import { usePreferences } from '../composables/usePreferences'
+import { useMusicPlayer } from '../composables/useMusicPlayer.js'
 
-defineProps({
-  open: { type: Boolean, default: false }
-})
-
+const props = defineProps({ open: { type: Boolean, default: false } })
 const emit = defineEmits(['close', 'playing-change', 'open-self'])
-
 const { prefs } = usePreferences()
-const audioRef = ref(null)
-const playlist = ref([...musicData.localTracks])
-const trackIndex = ref(Math.min(prefs.trackIndex || 0, musicData.localTracks.length - 1))
-const isPlaying = ref(false)
-const statusNote = ref('')
+const labels = { paused: '已暂停', loading: '缓冲中…', playing: '正在播放', error: '播放失败' }
+const { playlist, trackIndex, currentTrack, state, active, problem, listNote, playTrack, togglePlay, onNeteaseToggle } =
+  useMusicPlayer(musicData, prefs, toRef(props, 'open'), emit)
 
-const currentTrack = computed(() => playlist.value[trackIndex.value] || musicData.localTracks[0])
-
-function setPlaying(val) {
-  isPlaying.value = val
-  emit('playing-change', val)
-}
-
-function syncVolume() {
-  if (audioRef.value) {
-    audioRef.value.volume = Math.min(1, Math.max(0, Number(prefs.volume) / 100))
-  }
-}
-
-function playTrack(idx, openOnError = false) {
-  const audio = audioRef.value
-  if (!audio) return
-  trackIndex.value = (idx + playlist.value.length) % playlist.value.length
-  prefs.trackIndex = trackIndex.value
-  const cur = currentTrack.value
-  statusNote.value = ''
-  audio.src = cur.url
-  syncVolume()
-  audio
-    .play()
-    .then(() => {
-      setPlaying(true)
-    })
-    .catch(() => {
-      setPlaying(false)
-      statusNote.value =
-        cur.source === '本地'
-          ? '提示：将3首MP3放入public/music/即可播放，也可先勾选下方网易云歌单试听。'
-          : '当前曲目暂时无法播放，可尝试切换其他曲目。'
-      if (openOnError) emit('open-self')
-    })
-}
-
-function togglePlay() {
-  const audio = audioRef.value
-  if (!audio) return
-  if (isPlaying.value) {
-    audio.pause()
-    setPlaying(false)
-  } else if (audio.src && !audio.error) {
-    audio
-      .play()
-      .then(() => setPlaying(true))
-      .catch(() => playTrack(trackIndex.value))
-  } else {
-    playTrack(trackIndex.value)
-  }
-}
-
-async function loadNeteasePlaylist() {
-  statusNote.value = '正在加载网易云歌单…'
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), musicData.netease.timeoutMs)
-  try {
-    const res = await fetch(musicData.netease.apiUrl, { signal: controller.signal })
-    window.clearTimeout(timer)
-    if (!res.ok) throw new Error('HTTP error')
-    const list = await res.json()
-    if (!Array.isArray(list) || !list.length) throw new Error('Empty list')
-    const mapped = list
-      .map((item) => ({
-        title: item.name || item.title || '未命名曲目',
-        artist: item.artist || item.author || '网易云音乐',
-        url: item.url,
-        source: '网易云'
-      }))
-      .filter((item) => item.url)
-    playlist.value = [...musicData.localTracks, ...mapped]
-    statusNote.value = `已追加${mapped.length}首网易云歌单曲目。`
-  } catch {
-    window.clearTimeout(timer)
-    statusNote.value = '网易云歌单暂时加载失败'
-  }
-}
-
-function onNeteaseToggle() {
-  if (prefs.neteaseEnabled) {
-    loadNeteasePlaylist()
-  } else {
-    const wasOnNetease = trackIndex.value >= musicData.localTracks.length
-    playlist.value = [...musicData.localTracks]
-    statusNote.value = ''
-    if (wasOnNetease) {
-      trackIndex.value = 0
-      prefs.trackIndex = 0
-      if (isPlaying.value) {
-        playTrack(0)
-      } else if (audioRef.value) {
-        audioRef.value.removeAttribute('src')
-      }
-    }
-  }
-}
-
-onMounted(() => {
-  syncVolume()
-  if (prefs.neteaseEnabled) {
-    loadNeteasePlaylist()
-  }
-})
-
-defineExpose({
-  startPlayback: () => playTrack(trackIndex.value, true)
-})
+defineExpose({ startPlayback: () => playTrack(trackIndex.value, true) })
 </script>

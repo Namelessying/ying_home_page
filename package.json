@@ -7,6 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "npm run build && node --test tests/*.test.mjs",
     "sync:bilibili": "node scripts/sync-bilibili.mjs"
   },
   "dependencies": {

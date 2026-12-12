@@ -141,11 +141,10 @@ img, video { display: block; }
 .bg-poster { z-index: 1; opacity: 1; }
 .bg-video { z-index: 2; opacity: 0; }
 .bg-video.is-ready { opacity: 1; }
-.bg-mobile { z-index: 3; display: none; object-position: center center; }
 
 @media (max-width: 639px) {
-  .bg-video, .bg-poster { display: none; }
-  .bg-mobile { display: block; }
+  .bg-video { display: none; }
+  .bg-poster { object-position: center center; }
 }
 
 body.is-clear .bg-media { filter: brightness(var(--bg-brightness)) blur(0px); }
@@ -461,6 +460,9 @@ body.is-clear .restore-pill { opacity: 1; pointer-events: auto; transform: trans
 .netease-toggle input { width: 16px; height: 16px; accent-color: var(--teal); cursor: pointer; }
 .music-status-note { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink-muted); }
 .music-status-note:empty { display: none; }
+.music-fallback { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: var(--teal); }
+.music-fallback button { background: transparent; padding: 0; color: inherit; }
+.music-fallback :is(a,button):hover { text-decoration: underline; }
 
 .setting-group { margin-bottom: 14px; }
 .setting-group:last-child { margin-bottom: 0; }

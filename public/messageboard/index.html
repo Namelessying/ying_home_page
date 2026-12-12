@@ -66,10 +66,8 @@
       filter: brightness(0.78) blur(4px);
       transform: scale(1.04);
     }
-    .bg-mobile { display: none; object-position: center center; }
     @media (max-width: 639px) {
-      .bg-desktop { display: none; }
-      .bg-mobile { display: block; }
+      .bg-img { object-position: center center; }
     }
 
     .glass {
@@ -292,8 +290,10 @@
 </head>
 <body>
   <div class="bg-stage" aria-hidden="true">
-    <img class="bg-img bg-desktop" src="/img/wallpaper/dynamic/鸦江老师miku01/poster.jpg" alt="" />
-    <img class="bg-img bg-mobile" src="/img/wallpaper/static-mobile/0001/image.webp" alt="" />
+    <picture>
+      <source media="(max-width: 639px)" srcset="/img/wallpaper/static-mobile/0001/image.webp" />
+      <img class="bg-img" src="/img/wallpaper/dynamic/鸦江老师miku01/poster.jpg" fetchpriority="high" alt="" />
+    </picture>
   </div>
 
   <header class="topbar-wrap">

@@ -170,7 +170,7 @@
             <span>英文与数字字体</span>
             <span id="fontVal" class="setting-val">{{ activeFontName }}</span>
           </div>
-          <div id="fontGrid" class="font-grid">
+          <div v-if="activePanel === 'settings'" id="fontGrid" class="font-grid">
             <button
               v-for="f in fontPresets"
               :key="f.id"

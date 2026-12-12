@@ -1,31 +1,17 @@
 <template>
-  <div class="bg-stage" aria-hidden="true">
-    <img
-      class="bg-media bg-poster"
-      src="/img/wallpaper/dynamic/鸦江老师miku01/poster.jpg"
-      alt=""
-    />
+  <!-- The responsive still is in index.html so it paints before Vue mounts. -->
+  <Teleport to="#wallpaper">
     <video
+      v-if="useVideo"
       ref="videoRef"
       class="bg-media bg-video"
       :class="{ 'is-ready': videoReady }"
-      autoplay
-      loop
-      muted
-      playsinline
-      preload="metadata"
-    >
-      <source
-        src="/img/wallpaper/dynamic/鸦江老师miku01/miku01.webm"
-        type="video/webm"
-      />
-    </video>
-    <img
-      class="bg-media bg-mobile"
-      src="/img/wallpaper/static-mobile/0001/image.webp"
-      alt=""
-    />
-  </div>
+      muted loop playsinline preload="none"
+      src="/img/wallpaper/dynamic/鸦江老师miku01/miku01.webm"
+      @playing="onPlaying"
+      @error="onVideoError"
+    ></video>
+  </Teleport>
 
   <div
     v-if="!reducedMotion"
@@ -63,8 +49,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { connection, conserveData } from '../composables/mediaNetwork'
 
+const useVideo = ref(false)
 const videoRef = ref(null)
 const motesRef = ref(null)
 const videoReady = ref(false)
@@ -88,33 +76,60 @@ const notes = [
 const SPARK_CHARS = ['✦', '♪', '✧', '⋆']
 const SPARK_COLORS = ['#39c5bb', '#0284c7', '#f59e0b', '#db2777']
 
-let mobileMQ = null
+const mobileMQ = window.matchMedia('(max-width: 639px)')
+const motionMQ = window.matchMedia('(prefers-reduced-motion: reduce)')
+const net = connection()
+let retryTimer
+let retried = false
 
-function isSlowConnection() {
-  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection
-  if (!conn) return false
-  return Boolean(conn.saveData) || ['slow-2g', '2g', '3g'].includes(conn.effectiveType)
+function onPlaying(event) {
+  if (event.target !== videoRef.value || !useVideo.value || document.hidden) return
+  videoReady.value = true
+  retried = false
 }
 
-function syncBgPlayback() {
-  const video = videoRef.value
-  if (!video) return
-  const shouldDisable = (mobileMQ && mobileMQ.matches) || reducedMotion.value || isSlowConnection()
-  if (document.hidden || shouldDisable) {
-    video.pause()
-    if (shouldDisable) videoReady.value = false
+function onVideoError(event) {
+  const video = event.target
+  if (video !== videoRef.value) return
+  videoReady.value = false
+  // Keep the poster visible. Allow a single automatic retry for network errors.
+  if (retried || video.error?.code !== 2) return
+  retried = true
+  retryTimer = window.setTimeout(() => {
+    if (video === videoRef.value && video.error) syncBgPlayback()
+  }, 1800)
+}
+
+async function syncBgPlayback() {
+  reducedMotion.value = motionMQ.matches
+  if (mobileMQ.matches || reducedMotion.value || conserveData()) {
+    window.clearTimeout(retryTimer)
+    const video = videoRef.value
+    if (video) {
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+    }
+    useVideo.value = videoReady.value = false
+    retried = false
     return
   }
-  const markReady = () => {
-    videoReady.value = true
+  if (document.hidden) {
+    videoRef.value?.pause()
+    return
   }
-  if (video.readyState >= 3) {
-    markReady()
-  } else {
-    video.addEventListener('canplay', markReady, { once: true })
-    video.addEventListener('loadeddata', markReady, { once: true })
+  useVideo.value = true
+  await nextTick()
+  const video = videoRef.value
+  if (!video || !useVideo.value || document.hidden) return
+  if (video.error) video.load()
+  video.muted = true
+  try {
+    await video.play()
+    if (video === videoRef.value && !video.paused) videoReady.value = true
+  } catch (error) {
+    if (video === videoRef.value && error.name !== 'AbortError') videoReady.value = false
   }
-  video.play().catch(() => {})
 }
 
 function onMouseMove(e) {
@@ -125,7 +140,7 @@ function onMouseMove(e) {
 }
 
 function onClickSpark(e) {
-  if (e.target.closest('input, label, .popover, .mascot-hide-btn, .mascot-restore-tab, .lightbox-dialog')) return
+  if (reducedMotion.value || e.target.closest('input, label, .popover, .mascot-hide-btn, .mascot-restore-tab, .lightbox-dialog')) return
   if (window.getSelection && window.getSelection().toString()) return
   for (let i = 0; i < 4; i++) {
     const sp = document.createElement('span')
@@ -146,10 +161,11 @@ function onClickSpark(e) {
 }
 
 onMounted(() => {
-  reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  mobileMQ = window.matchMedia('(max-width: 639px)')
   syncBgPlayback()
   mobileMQ.addEventListener('change', syncBgPlayback)
+  motionMQ.addEventListener('change', syncBgPlayback)
+  net?.addEventListener?.('change', syncBgPlayback)
+  window.addEventListener('online', syncBgPlayback)
   document.addEventListener('visibilitychange', syncBgPlayback)
   if (!reducedMotion.value) {
     window.addEventListener('mousemove', onMouseMove, { passive: true })
@@ -158,7 +174,11 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  if (mobileMQ) mobileMQ.removeEventListener('change', syncBgPlayback)
+  window.clearTimeout(retryTimer)
+  mobileMQ.removeEventListener('change', syncBgPlayback)
+  motionMQ.removeEventListener('change', syncBgPlayback)
+  net?.removeEventListener?.('change', syncBgPlayback)
+  window.removeEventListener('online', syncBgPlayback)
   document.removeEventListener('visibilitychange', syncBgPlayback)
   window.removeEventListener('mousemove', onMouseMove)
   document.removeEventListener('click', onClickSpark)
