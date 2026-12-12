@@ -1,5 +1,5 @@
 <template>
-  <section id="mmd" class="section" aria-labelledby="mmd-heading">
+  <section id="mmd" ref="section" class="section" aria-labelledby="mmd-heading">
     <div class="section-head-bar reveal">
       <div class="section-badge glass-strong">
         <span class="section-num is-pink">02</span>
@@ -19,7 +19,7 @@
           @click="openLightbox(0, $event.currentTarget)"
         >
           <div class="mmd-media">
-            <img :src="featured.img" :alt="featured.title" loading="lazy" />
+            <img v-if="nearby" :src="featured.img" :alt="featured.title" decoding="async" />
             <span class="mmd-idx-tag" :style="{ '--idx-ink': featured.badgeInk }">{{ featured.badge }}</span>
             <span class="mmd-zoom-tag">点击赏原色高清大图</span>
           </div>
@@ -80,7 +80,7 @@
           @click="openLightbox(idx + 1, $event.currentTarget)"
         >
           <div class="mmd-media">
-            <img :src="item.img" :alt="item.title" loading="lazy" />
+            <img v-if="nearby" :src="item.img" :alt="item.title" decoding="async" />
             <span class="mmd-idx-tag" :style="{ '--idx-ink': item.badgeInk }">{{ item.badge }}</span>
             <span class="mmd-zoom-tag">查看高清大图</span>
           </div>
@@ -138,7 +138,7 @@
       >
         <div class="lightbox-dialog">
           <div class="lightbox-media">
-            <img :src="activeWork.img" :alt="activeWork.title" />
+            <img v-if="lbVisible" :src="activeWork.img" :alt="activeWork.title" />
             <button class="lb-nav-btn lb-prev" type="button" aria-label="上一部作品" @click="stepLightbox(-1)">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
             </button>
@@ -169,7 +169,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import mmdData from '../data/mmd.json'
 
 const featured = mmdData.masterpieces[0]
@@ -177,6 +177,9 @@ const sideMasterpieces = mmdData.masterpieces.slice(1)
 const masterpieceBvids = new Set(mmdData.masterpieces.map((m) => m.bvid))
 
 const latestList = ref([])
+const section = ref(null)
+const nearby = ref(false)
+let observer
 const lbIndex = ref(0)
 const lbVisible = ref(false)
 const lbOpen = ref(false)
@@ -215,7 +218,10 @@ function stepLightbox(delta) {
   lbIndex.value = (lbIndex.value + delta + len) % len
 }
 
-onMounted(async () => {
+async function loadGallery() {
+  if (nearby.value) return
+  nearby.value = true
+  observer?.disconnect()
   try {
     const res = await fetch('/data/bilibili-latest.json')
     if (!res.ok) return
@@ -227,7 +233,17 @@ onMounted(async () => {
   } catch {
     latestList.value = []
   }
+}
+
+onMounted(() => {
+  // Native lazy loading can request off-screen images several viewports in advance.
+  if (!('IntersectionObserver' in window) || window.location.hash === '#mmd') return loadGallery()
+  observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) loadGallery()
+  }, { rootMargin: '600px 0px' })
+  observer.observe(section.value)
 })
+onBeforeUnmount(() => observer?.disconnect())
 
 defineExpose({
   isLightboxOpen: () => lbVisible.value,

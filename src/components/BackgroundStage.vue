@@ -10,6 +10,8 @@
       src="/img/wallpaper/dynamic/鸦江老师miku01/miku01.webm"
       @playing="onPlaying"
       @error="onVideoError"
+      @waiting="watchBuffer"
+      @progress="onVideoProgress"
     ></video>
   </Teleport>
 
@@ -50,7 +52,7 @@
 
 <script setup>
 import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { connection, conserveData } from '../composables/mediaNetwork'
+import { connection, allowWallpaper } from '../composables/mediaNetwork'
 
 const useVideo = ref(false)
 const videoRef = ref(null)
@@ -81,28 +83,59 @@ const motionMQ = window.matchMedia('(prefers-reduced-motion: reduce)')
 const net = connection()
 let retryTimer
 let retried = false
+let buffering = false
+
+function watchBuffer() {
+  const video = videoRef.value
+  if (!video || retried || document.hidden) return
+  buffering = true
+  window.clearTimeout(retryTimer)
+  retryTimer = window.setTimeout(() => {
+    if (video !== videoRef.value || document.hidden || !buffering || video.readyState >= 3) return
+    retryVideo(video)
+  }, 12000)
+}
+
+function onVideoProgress() {
+  if (buffering) watchBuffer()
+}
+
+function retryVideo(video) {
+  if (retried || !useVideo.value || document.hidden) return
+  retried = true
+  buffering = false
+  videoReady.value = false
+  const time = video.currentTime
+  const direct = new URL(video.src)
+  direct.searchParams.set('direct', '1')
+  video.src = direct.href
+  if (time > 0) video.currentTime = time
+  syncBgPlayback()
+}
 
 function onPlaying(event) {
   if (event.target !== videoRef.value || !useVideo.value || document.hidden) return
   videoReady.value = true
-  retried = false
+  buffering = false
+  window.clearTimeout(retryTimer)
 }
 
 function onVideoError(event) {
   const video = event.target
   if (video !== videoRef.value) return
   videoReady.value = false
+  window.clearTimeout(retryTimer)
+  buffering = false
   // Keep the poster visible. Allow a single automatic retry for network errors.
   if (retried || video.error?.code !== 2) return
-  retried = true
   retryTimer = window.setTimeout(() => {
-    if (video === videoRef.value && video.error) syncBgPlayback()
+    if (video === videoRef.value && video.error) retryVideo(video)
   }, 1800)
 }
 
 async function syncBgPlayback() {
   reducedMotion.value = motionMQ.matches
-  if (mobileMQ.matches || reducedMotion.value || conserveData()) {
+  if (mobileMQ.matches || reducedMotion.value || !allowWallpaper(net, videoReady.value)) {
     window.clearTimeout(retryTimer)
     const video = videoRef.value
     if (video) {
@@ -111,24 +144,31 @@ async function syncBgPlayback() {
       video.load()
     }
     useVideo.value = videoReady.value = false
-    retried = false
+    retried = buffering = false
     return
   }
   if (document.hidden) {
+    window.clearTimeout(retryTimer)
+    buffering = false
     videoRef.value?.pause()
     return
   }
+  if (!useVideo.value && net?.effectiveType === '3g' && document.readyState !== 'complete') return
   useVideo.value = true
   await nextTick()
   const video = videoRef.value
   if (!video || !useVideo.value || document.hidden) return
   if (video.error) video.load()
   video.muted = true
+  if (video.readyState < 3 && !buffering) watchBuffer()
   try {
     await video.play()
     if (video === videoRef.value && !video.paused) videoReady.value = true
   } catch (error) {
-    if (video === videoRef.value && error.name !== 'AbortError') videoReady.value = false
+    if (video === videoRef.value && error.name !== 'AbortError') {
+      videoReady.value = false
+      if (error.name === 'NotAllowedError') window.clearTimeout(retryTimer)
+    }
   }
 }
 
@@ -162,6 +202,9 @@ function onClickSpark(e) {
 
 onMounted(() => {
   syncBgPlayback()
+  if (document.readyState !== 'complete' && net?.effectiveType === '3g') {
+    window.addEventListener('load', syncBgPlayback, { once: true })
+  }
   mobileMQ.addEventListener('change', syncBgPlayback)
   motionMQ.addEventListener('change', syncBgPlayback)
   net?.addEventListener?.('change', syncBgPlayback)
@@ -175,6 +218,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.clearTimeout(retryTimer)
+  window.removeEventListener('load', syncBgPlayback)
   mobileMQ.removeEventListener('change', syncBgPlayback)
   motionMQ.removeEventListener('change', syncBgPlayback)
   net?.removeEventListener?.('change', syncBgPlayback)

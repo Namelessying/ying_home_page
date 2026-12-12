@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
 import { createRenderer, nextTick, reactive, ref } from 'vue'
 import { useMusicPlayer } from '../src/composables/useMusicPlayer.js'
+import { allowWallpaper } from '../src/composables/mediaNetwork.js'
 
 const read = path => readFileSync(path, 'utf8')
 const data = JSON.parse(read('src/data/music.json'))
@@ -21,6 +22,9 @@ test('production media are byte-identical, versioned and shared by preload and p
     assert.equal(file.split('.').at(-2), hash.slice(0, 16))
   }
   const main = read('dist/index.html')
+  assert.ok(main.includes('<style data-home>'))
+  assert.doesNotMatch(main, /<link rel="stylesheet"/)
+  assert.ok(main.indexOf('rel="preload"') < main.indexOf('<style'))
   const js = read('dist/assets/' + readdirSync('dist/assets').find(file => file.endsWith('.js')))
   for (const file of ['poster', 'image']) {
     const url = '/media/' + files.find(name => name.startsWith(file + '.'))
@@ -36,6 +40,15 @@ test('production media are byte-identical, versioned and shared by preload and p
   for (const file of av) assert.ok(js.includes('/media/' + file))
   assert.doesNotMatch(js, /\/img\/wallpaper|\/music\/[^"]+\.mp3/)
   assert.equal(new Set([...main.matchAll(/Plus Jakarta Sans.*?url\("(.+?)"\)/g)].map(m => m[1])).size, 1)
+})
+
+test('high latency alone does not rule out desktop video, but data saving always wins', () => {
+  assert.equal(allowWallpaper(undefined, false), true)
+  assert.equal(allowWallpaper({ effectiveType: '3g', downlink: 7 }, false), true)
+  assert.equal(allowWallpaper({ effectiveType: '3g', downlink: 1 }, false), false)
+  assert.equal(allowWallpaper({ effectiveType: '3g', downlink: 1 }, true), true)
+  assert.equal(allowWallpaper({ effectiveType: '2g' }, true), false)
+  assert.equal(allowWallpaper({ effectiveType: '4g', saveData: true }, true), false)
 })
 
 function player(t, saved = {}, playback = null) {
@@ -116,6 +129,44 @@ test('save-data, idle preload, resume, selected track reuse, rapid switches', as
 })
 
 const remote = [1, 2].map(id => ({ name: 'cloud' + id, url: 'https://example.org/api?id=' + id }))
+
+test('3g waits for the listener to open the player and still honours save-data', async t => {
+  const p = player(t)
+  p.net.effectiveType = '3g'
+  p.ctx.warm()
+  assert.equal(p.sounds.length, 0)
+  p.net.saveData = true
+  p.open.value = true
+  await nextTick()
+  assert.equal(p.sounds.length, 0)
+  p.open.value = false
+  await nextTick()
+  p.net.saveData = false
+  p.open.value = true
+  await nextTick()
+  assert.equal(p.sounds[0].preload, 'metadata')
+})
+
+test('stalled local startup retries once and late timeouts cannot restart paused audio', async t => {
+  const p = player(t)
+  const timers = []
+  p.ctx.window.setTimeout = (fn, delay) => { timers.push({ fn, delay }) }
+  p.playTrack(0)
+  assert.equal(timers[0].delay, 8000)
+  timers[0].fn()
+  const retry = p.sounds[1]
+  assert.equal(retry.src, data.localTracks[0].url + '?direct=1')
+  assert.equal(timers[1].delay, 15000)
+  retry.ok()
+  await tick()
+  retry.onwaiting()
+  const late = timers.at(-1)
+  p.togglePlay()
+  late.fn()
+  assert.equal(p.sounds.length, 2)
+  assert.equal(p.state.value, 'paused')
+  assert.equal(p.saved().autoplay, false)
+})
 
 test('first visit is quiet, a single acceptance plays, saves and advances with no further clicks', async t => {
   const p = player(t)
@@ -288,7 +339,7 @@ function worker() {
     delete: async key => memory.delete(key.url)
   }
   const self = { location: { origin: 'https://fixture.test' }, addEventListener: (n, f) => { handlers[n] = f } }
-  const ctx = { self, URL, Response, Blob, Headers, ReadableStream, caches: { open: async () => cache } }
+  const ctx = { self, URL, Response, Blob, Headers, ReadableStream, AbortController, caches: { open: async () => cache } }
   runInNewContext(read('public/media-cache.js'), ctx)
   return {
     memory, ctx,
@@ -335,7 +386,9 @@ test('partial responses, abandoned streams and truncated files are never persist
     sw.ctx.fetch = () => new Response(value, { status: 206, headers: {
       'Content-Range': range, 'Content-Length': size, 'Content-Type': 'audio/mpeg' } })
     const load = sw.get('bytes=0-')
-    assert.equal(await (await load.response).text(), value)
+    const response = await load.response
+    if (Number(size) > value.length) await assert.rejects(response.text(), /Incomplete media stream/)
+    else assert.equal(await response.text(), value)
     await load.wait
     assert.equal(sw.memory.size, 0)
   }
@@ -344,4 +397,63 @@ test('partial responses, abandoned streams and truncated files are never persist
   await (await abandoned.response).body.cancel()
   await abandoned.wait
   assert.equal(sw.memory.size, 0)
+})
+
+test('open-ended start uses one ordinary GET, delivers 206 and preserves native seek requests', async () => {
+  const sw = worker()
+  const calls = []
+  sw.ctx.fetch = async (input, options) => {
+    calls.push({ input, options })
+    return new Response('abcdef', { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': '6' } })
+  }
+  const initial = sw.get('bytes=0-')
+  const res = await initial.response
+  assert.equal(res.status, 206)
+  assert.equal(res.headers.get('Content-Range'), 'bytes 0-5/6')
+  assert.equal(await res.text(), 'abcdef')
+  await initial.wait
+  assert.equal(calls.length, 1)
+  assert.equal(typeof calls[0].input, 'string')
+  assert.equal(calls[0].options.mode, 'same-origin')
+  assert.equal(calls[0].options.headers, undefined)
+  sw.memory.clear()
+  sw.ctx.fetch = async input => {
+    assert.equal(input.headers.get('range'), 'bytes=3-')
+    return new Response('def', { status: 206, headers: {
+      'Content-Length': '3', 'Content-Range': 'bytes 3-5/6', 'Content-Type': 'audio/mpeg'
+    } })
+  }
+  const seek = sw.get('bytes=3-')
+  assert.equal(await (await seek.response).text(), 'def')
+  await seek.wait
+  assert.equal(sw.memory.size, 0)
+})
+
+test('resume a broken download from the exact missing byte, never join different versions', async () => {
+  for (const changed of [false, true]) {
+    const sw = worker()
+    let requests = 0
+    sw.ctx.fetch = async (url, options) => {
+      requests++
+      if (requests === 1) {
+        return new Response(new ReadableStream({
+          start(controller) { controller.enqueue(new TextEncoder().encode('abc')) },
+          pull(controller) { controller.error(new Error('disconnected')) }
+        }), { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': '6', etag: '"v1"' } })
+      }
+      assert.equal(options.headers.Range, 'bytes=3-')
+      assert.equal(options.headers['If-Range'], '"v1"')
+      return new Response('def', { status: 206, headers: {
+        'Content-Type': 'audio/mpeg', 'Content-Length': '3', 'Content-Range': 'bytes 3-5/6',
+        etag: changed ? '"v2"' : '"v1"'
+      } })
+    }
+    const load = sw.get('bytes=0-')
+    const res = await load.response
+    if (changed) await assert.rejects(res.text(), /Invalid media continuation/)
+    else assert.equal(await res.text(), 'abcdef')
+    await load.wait
+    assert.equal(requests, 2)
+    assert.equal(sw.memory.size, changed ? 0 : 1)
+  }
 })

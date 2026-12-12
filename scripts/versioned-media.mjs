@@ -30,6 +30,18 @@ export function versionedMedia() {
       () => '<style>' + css + '</style>'))
   }
 
+  function inlineHomeStyle(html, dir) {
+    // The single entry stylesheet is small over the wire. Avoid a render-blocking
+    // cross-region round trip, while keeping Vite's asset intact for other pages.
+    return html.replace(/<link rel="stylesheet" crossorigin href="\/(assets\/index-[\w-]+\.css)">/,
+      (link, file) => {
+        const css = readFileSync(join(dir, file), 'utf8')
+        // Relative URLs would resolve differently in HTML. Fall back to the link.
+        if (css.length > 96 * 1024 || /url\(|@import|<\/style/i.test(css)) return link
+        return '<style data-home>' + css + '</style>'
+      })
+  }
+
   return {
     name: 'versioned-home-media',
     apply: 'build',
@@ -44,7 +56,9 @@ export function versionedMedia() {
       // Vite resolves srcset late, after transformIndexHtml. Rewrite the final HTML together.
       for (const subpage of ['', 'friends', 'messageboard']) {
         const file = join(dir, subpage, 'index.html')
-        if (existsSync(file)) writeFileSync(file, page(readFileSync(file, 'utf8')))
+        if (!existsSync(file)) continue
+        const html = page(readFileSync(file, 'utf8'))
+        writeFileSync(file, subpage ? html : inlineHomeStyle(html, dir))
       }
       mkdirSync(join(dir, 'media'), { recursive: true })
       for (const { name, bytes } of assets.values()) writeFileSync(join(dir, 'media', name), bytes)
