@@ -87,7 +87,7 @@
             id="mobileMenuBtn"
             class="icon-btn mobile-menu-btn"
             type="button"
-            aria-label="打开导航菜单"
+            :aria-label="activePanel === 'drawer' ? '关闭导航菜单' : '打开导航菜单'"
             :aria-expanded="String(activePanel === 'drawer')"
             aria-controls="mobileDrawer"
             @click.stop="togglePanel('drawer')"
@@ -208,8 +208,8 @@
             <span class="setting-val">FM 74.08</span>
           </div>
           <div class="dream-setting-row">
-            <button class="dream-setting-btn is-main" type="button" @click="onOpenDream('pure')">进入无进度条纯享</button>
-            <button class="dream-setting-btn" type="button" @click="onOpenDream('loading')">开屏加载预览</button>
+            <button class="dream-setting-btn is-main" type="button" @click="onOpenDream('pure')">进入纯享舞台</button>
+            <button class="dream-setting-btn" type="button" @click="onOpenDream('loading')">预览开屏</button>
           </div>
         </div>
 
@@ -290,7 +290,7 @@ const calloutVisible = ref(false)
 const resumeTitle = ref('')
 const sliderStyle = ref({ width: '0px', transform: 'translateX(0px)' })
 
-const showCallout = computed(() => calloutVisible.value && activePanel.value !== 'music' && props.scrollY <= 240)
+const showCallout = computed(() => calloutVisible.value && !activePanel.value && props.scrollY <= 240)
 
 const activeFontName = computed(() => {
   const f = fontPresets.find((item) => item.id === prefs.fontPreset)
@@ -343,6 +343,11 @@ function acceptCallout() {
   musicRef.value?.startPlayback()
 }
 
+function focusClearTrigger() {
+  const trigger = navPillsRef.value?.offsetWidth ? 'clearBtn' : 'mobileMenuBtn'
+  document.getElementById(trigger)?.focus({ preventScroll: true })
+}
+
 function onClearScreen() {
   closePanels()
   emit('clear-screen')
@@ -383,10 +388,15 @@ function onDocumentClick(e) {
 
 watch(() => props.activeSpy, () => nextTick(syncSlider))
 
+function onResize() {
+  if (activePanel.value === 'drawer' && navPillsRef.value?.offsetWidth) closePanels()
+  syncSlider()
+}
+
 let calloutTimer = null
 onMounted(() => {
   requestAnimationFrame(syncSlider)
-  window.addEventListener('resize', syncSlider)
+  window.addEventListener('resize', onResize)
   document.addEventListener('click', onDocumentClick)
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(syncSlider)
@@ -402,9 +412,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (calloutTimer) window.clearTimeout(calloutTimer)
-  window.removeEventListener('resize', syncSlider)
+  window.removeEventListener('resize', onResize)
   document.removeEventListener('click', onDocumentClick)
 })
 
-defineExpose({ closePanels, toggleMusic })
+defineExpose({ closePanels, toggleMusic, focusClearTrigger })
 </script>

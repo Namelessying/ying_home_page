@@ -194,21 +194,21 @@
 
       <div class="dream-portal-body">
         <div class="dream-portal-tags">
-          <span class="dream-portal-badge is-main">无进度条纯享舞台</span>
-          <span class="dream-portal-badge">4款极简氛围随机切换</span>
-          <span class="dream-portal-badge">随白昼/星夜切换</span>
+          <span class="dream-portal-badge is-main">纯享舞台</span>
+          <span class="dream-portal-badge">4种随机氛围</span>
+          <span class="dream-portal-badge">昼夜切换</span>
         </div>
-        <h3 class="dream-portal-title">星屑白夜 · 无进度条动态纯享屏</h3>
-        <p class="dream-portal-desc">每次打开随机切换「极简碎璃 / 深夜电台 / 雨窗碎光 / 静谧星轨」4种克制氛围，全屏无进度条，也可随时手动换款并联动右上角八音盒静静欣赏。</p>
+        <h3 class="dream-portal-title">星屑白夜</h3>
+        <p class="dream-portal-desc">极简碎璃、深夜电台、雨窗碎光、静谧星轨。随时切换场景，也可以打开八音盒。</p>
       </div>
 
       <div class="dream-portal-actions">
         <button id="openDreamPureBtn" class="dream-launch-btn is-primary has-swap" type="button" @click="$emit('open-dream', 'pure')">
-          <span>进入无进度条纯享</span>
+          <span>进入纯享舞台</span>
           <span class="swap-arrow is-right" aria-hidden="true"><span>→</span><span>→</span></span>
         </button>
         <button id="openDreamLoadingBtn" class="dream-launch-btn" type="button" @click="$emit('open-dream', 'loading')">
-          预览开屏加载版
+          预览开屏
         </button>
       </div>
     </article>

@@ -4,6 +4,7 @@
   <!-- Clear-Screen Restore Capsule -->
   <button
     id="restoreBtn"
+    :disabled="!clearMode"
     class="restore-pill glass-strong"
     type="button"
     aria-label="还原界面"
@@ -17,13 +18,13 @@
   </button>
 
   <!-- Easter Egg Toast -->
-  <div id="eggToast" class="egg-toast glass-strong" :class="{ 'is-show': toastShow }" role="status" aria-live="polite">
+  <div id="eggToast" :inert="clearMode || !toastShow" class="egg-toast glass-strong" :class="{ 'is-show': toastShow }" role="status" aria-live="polite">
     <span>你发现了一个秘密</span>
     <a href="/secret/">前往/secret/ →</a>
   </div>
 
   <!-- Interactive Chibi Miku Companion + Right-Edge Restore Capsule -->
-  <MascotCompanion ref="mascotRef" :is-playing="isMusicPlaying" />
+  <MascotCompanion ref="mascotRef" :inactive="clearMode" :is-playing="isMusicPlaying" />
 
   <!-- Fragile Glass x Starlight Radio Loading & Pure Stage -->
   <DreamStageOverlay
@@ -36,7 +37,7 @@
   />
 
   <!-- Foreground Page UI -->
-  <div class="page-ui">
+  <div class="page-ui" :inert="clearMode">
     <TopNavBar
       ref="topbarRef"
       :clock="clock"
@@ -65,7 +66,7 @@
 
       <a class="scroll-cue glass magnetic" href="#about" aria-label="向下滚动进入关于我与全部作品">
         <span class="scroll-cue-dot" aria-hidden="true"></span>
-        <span>向下探索 · 关于我与全部作品</span>
+        <span>向下探索<span class="scroll-cue-detail"> · 关于我与全部作品</span></span>
         <span class="scroll-chevrons" aria-hidden="true">
           <svg viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 2 7 7 12 2" /></svg>
           <svg viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 2 7 7 12 2" /></svg>
@@ -92,7 +93,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import profile from './data/profile.json'
 import { useClock } from './composables/useClock'
 import { usePreferences } from './composables/usePreferences'
@@ -129,7 +130,7 @@ const dreamProgress = ref(0)
 
 const SPY_TARGETS = ['top', 'about', 'sites', 'mmd', 'extras']
 let reducedMotion = false
-let clearMode = false
+const clearMode = ref(false)
 let clickTimes = []
 let keyBuffer = ''
 let toastTimer = null
@@ -226,8 +227,12 @@ function maybeStartColdPreloader() {
 }
 
 function setClearMode(val) {
-  clearMode = val
+  clearMode.value = val
   document.body.classList.toggle('is-clear', val)
+  nextTick(() => {
+    if (val) document.getElementById('restoreBtn')?.focus({ preventScroll: true })
+    else topbarRef.value?.focusClearTrigger()
+  })
 }
 
 function updateScrollState() {
@@ -299,7 +304,7 @@ function onKeyDown(e) {
       closeDreamStage()
     } else if (mmdRef.value?.isLightboxOpen()) {
       mmdRef.value.closeLightbox()
-    } else if (clearMode) {
+    } else if (clearMode.value) {
       setClearMode(false)
     } else {
       topbarRef.value?.closePanels()

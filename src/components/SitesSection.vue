@@ -43,7 +43,7 @@
           </div>
 
           <div v-if="site.id === 'aidaily'" class="vis-daily">
-            <div class="vis-ticker-row"><span class="vis-ticker-tag">MODEL</span><span>今日全球前沿AI动态已更新</span></div>
+            <div class="vis-ticker-row"><span class="vis-ticker-tag">MODEL</span><span>全球前沿AI动态</span></div>
             <div class="vis-ticker-row"><span class="vis-ticker-tag">PULSE</span><span>开源生态与研究速览</span></div>
           </div>
 

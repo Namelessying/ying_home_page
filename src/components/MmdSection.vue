@@ -135,6 +135,7 @@
         aria-modal="true"
         aria-labelledby="lbTitle"
         @click.self="closeLightbox"
+        @keydown.tab="cycleFocus"
       >
         <div class="lightbox-dialog">
           <div class="lightbox-media">
@@ -189,27 +190,47 @@ let closeTimer = null
 
 const activeWork = computed(() => mmdData.masterpieces[lbIndex.value] || featured)
 
+function cycleFocus(event) {
+  const controls = event.currentTarget.querySelectorAll('button, a[href]')
+  const first = controls[0]
+  const last = controls[controls.length - 1]
+  if (event.target === (event.shiftKey ? first : last)) {
+    event.preventDefault()
+    const next = event.shiftKey ? last : first
+    next.focus()
+  }
+}
+
 function openLightbox(idx, el) {
-  if (closeTimer) window.clearTimeout(closeTimer)
+  if (closeTimer) { window.clearTimeout(closeTimer); closeTimer = null }
   lbIndex.value = idx
   triggerEl = el || null
   lbVisible.value = true
   document.body.classList.add('is-locked')
+  // The lightbox is teleported to body, outside the background app.
+  document.getElementById('app').inert = true
   nextTick(() => {
     requestAnimationFrame(() => {
+      if (!lbVisible.value || closeTimer) return
       lbOpen.value = true
-      lbCloseRef.value?.focus()
+      nextTick(() => lbCloseRef.value?.focus({ preventScroll: true }))
     })
   })
 }
 
-function closeLightbox() {
-  if (!lbVisible.value) return
-  lbOpen.value = false
+function unlockBackground() {
   document.body.classList.remove('is-locked')
+  document.getElementById('app').inert = false
+}
+
+function closeLightbox() {
+  if (!lbVisible.value || closeTimer) return
+  lbOpen.value = false
   closeTimer = window.setTimeout(() => {
+    closeTimer = null
     lbVisible.value = false
-    if (triggerEl) triggerEl.focus()
+    unlockBackground()
+    triggerEl?.focus({ preventScroll: true })
   }, 200)
 }
 
@@ -243,7 +264,11 @@ onMounted(() => {
   }, { rootMargin: '600px 0px' })
   observer.observe(section.value)
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  if (closeTimer) window.clearTimeout(closeTimer)
+  if (lbVisible.value) unlockBackground()
+})
 
 defineExpose({
   isLightboxOpen: () => lbVisible.value,

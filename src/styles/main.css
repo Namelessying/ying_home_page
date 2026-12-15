@@ -1798,7 +1798,8 @@ body.is-locked .mascot-restore-tab {
 .footer-egg-btn svg { width: 16px; height: 16px; }
 
 .lightbox { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, 0.64); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: 0; visibility: hidden; transition: opacity 0.24s ease, visibility 0.24s ease; }
-.lightbox.is-open { opacity: 1; visibility: visible; }
+/* Make controls focusable immediately while the dialog fades in. */
+.lightbox.is-open { opacity: 1; visibility: visible; transition-property: opacity; }
 .lightbox-dialog { position: relative; width: min(940px, 100%); max-height: calc(100svh - 40px); overflow-y: auto; border-radius: var(--radius-lg); background: #ffffff; box-shadow: 0 30px 84px rgba(15, 23, 42, 0.36); transform: translateY(14px) scale(0.97); transition: transform 0.3s var(--ease-spring); }
 .lightbox.is-open .lightbox-dialog { transform: translateY(0) scale(1); }
 .lightbox-media { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0f172a; overflow: hidden; }
@@ -2035,7 +2036,7 @@ body.is-locked .mascot-restore-tab {
   .pv-watermark { display: none; }
 }
 
-@media (max-width: 639px) {
+@media (max-width: 720px) {
   .topbar-wrap { top: 10px; padding: 0 12px; }
   .topbar { grid-template-columns: 1fr auto; padding: 6px 8px 6px 10px; }
   .nav-pills, .desktop-only-btn { display: none; }
@@ -2043,7 +2044,21 @@ body.is-locked .mascot-restore-tab {
   .icon-btn { min-width: 44px; height: 44px; }
   .music-callout { right: 0; width: min(312px, calc(100vw - 24px)); }
   .music-callout::before { right: 72px; }
+  .mobile-drawer {
+    max-height: calc(100vh - 100% - 32px);
+    max-height: calc(100dvh - 100% - 32px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .mobile-drawer > * { flex-shrink: 0; }
+  .page-ui:has(.mobile-drawer.is-open) { z-index: 50; }
+}
 
+@media (max-width: 420px) {
+  .scroll-cue-detail { display: none; }
+}
+
+@media (max-width: 639px) {
   .hero { padding: 84px 14px 24px; }
   .main-flow { padding: 0 14px 56px; }
   .section { padding-top: 54px; }
