@@ -1,5 +1,5 @@
 <template>
-  <div id="mascotDock" class="mascot-dock" :class="{ 'is-hidden': prefs.mascotHidden }">
+  <div id="mascotDock" class="mascot-dock" :inert="inactive || prefs.mascotHidden" :class="{ 'is-hidden': prefs.mascotHidden }">
     <div id="mascotBubble" class="mascot-bubble glass-strong" :class="{ 'is-show': bubbleShow }" role="status" aria-live="polite">
       {{ bubbleText }}
     </div>
@@ -29,6 +29,7 @@
 
   <button
     id="mascotRestoreTab"
+    :disabled="inactive || !prefs.mascotHidden"
     class="mascot-restore-tab"
     :class="{ 'is-visible': prefs.mascotHidden }"
     type="button"
@@ -41,11 +42,12 @@
 </template>
 
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, nextTick, onBeforeUnmount } from 'vue'
 import profile from '../data/profile.json'
 import { usePreferences } from '../composables/usePreferences'
 
 defineProps({
+  inactive: Boolean,
   isPlaying: { type: Boolean, default: false }
 })
 
@@ -85,11 +87,13 @@ function onPoke() {
 
 function hideMascot() {
   prefs.mascotHidden = true
+  nextTick(() => document.getElementById('mascotRestoreTab')?.focus({ preventScroll: true }))
   bubbleShow.value = false
 }
 
 function restoreMascot() {
   prefs.mascotHidden = false
+  nextTick(() => document.getElementById('mascotBtn')?.focus({ preventScroll: true }))
   triggerJump()
   say('我又回来啦♪')
 }
