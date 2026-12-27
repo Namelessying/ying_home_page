@@ -11,7 +11,7 @@ const headers = { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.bilibili.co
 
 async function request(url) {
   const res = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) })
-  if (!res.ok) throw new Error('HTTP ' + res.status)
+  if (!res.ok) throw new Error(new URL(url).hostname + ' HTTP ' + res.status)
   return res
 }
 
@@ -70,7 +70,7 @@ function isCover(bytes, name) {
   if (bytes.length < 512 || bytes.length > 12 * 1024 * 1024) return false
   if (name.endsWith('.webp')) return bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
   if (name.endsWith('.png')) return bytes.toString('hex', 0, 8) === '89504e470d0a1a0a'
-  return bytes.toString('hex', 0, 3) === 'ffd8ff' && bytes.toString('hex', -2 + bytes.length) === 'ffd9'
+  return bytes.toString('hex', 0, 3) === 'ffd8ff' && bytes.toString('hex', bytes.length - 2) === 'ffd9'
 }
 
 export async function sync({ root = process.cwd(), get = readData, download = request } = {}) {
@@ -89,16 +89,14 @@ export async function sync({ root = process.cwd(), get = readData, download = re
     const { src, name } = coverInfo(v.pic, bvid)
     const path = join(dir, 'covers', name)
     const cached = previous.find(item => item.bvid === bvid)
+    // The space list is authoritative for collaborations. A contributor can
+    // differ from the uploader, and the separate description API is optional.
     let desc = v.desc || cached?.desc
     if (!cached || cached.title !== title || !desc) {
       try {
         const info = await get('/x/web-interface/view?bvid=' + bvid)
-        if (info.bvid !== bvid || !(String(info.owner?.mid) === uid || info.staff?.some(s => String(s.mid) === uid))) {
-          throw new Error('Unverified upload ' + bvid)
-        }
-        desc = info.desc
+        if (info.bvid === bvid) desc = info.desc || desc
       } catch (error) {
-        if (String(v.author?.mid) !== uid && !cached) throw error
         console.warn('Description unavailable for', bvid, error.message)
       }
     }
