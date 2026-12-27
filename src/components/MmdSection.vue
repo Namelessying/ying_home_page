@@ -101,7 +101,7 @@
         <div class="sub-badge glass-strong">
           <span class="sync-wave" aria-hidden="true"><i></i><i></i><i></i></span>
           <span>B站最新投稿</span>
-          <span class="sub-badge-note">GitHub Actions每日自动同步 · UID {{ mmdData.bilibiliUid }}</span>
+          <span class="sub-badge-note">每4小时检查更新 · UID {{ mmdData.bilibiliUid }}</span>
         </div>
       </div>
       <div class="sync-grid">
@@ -239,21 +239,43 @@ function stepLightbox(delta) {
   lbIndex.value = (lbIndex.value + delta + len) % len
 }
 
-async function loadGallery() {
+let pendingFeed
+let refreshTimer
+let lastLoaded = 0
+
+async function refreshGallery() {
+  if (!nearby.value || pendingFeed || document.hidden || Date.now() - lastLoaded < 300000) return
+  const request = new AbortController()
+  pendingFeed = request
+  const timer = window.setTimeout(() => request.abort(), 15000)
+  try {
+    const res = await fetch('/data/bilibili-latest.json', { cache: 'no-cache', signal: request.signal })
+    if (!res.ok) return
+    const payload = await res.json()
+    if (payload.uid !== mmdData.bilibiliUid || !Array.isArray(payload.items)) return
+    const items = payload.items
+      .filter(item => item && /^BV[0-9A-Za-z]{10}$/.test(item.bvid) && !masterpieceBvids.has(item.bvid))
+      .slice(0, 6)
+    if (items.length) {
+      latestList.value = items
+      lastLoaded = Date.now()
+    }
+  } catch {
+    // Keep the last successful list during a network interruption.
+  } finally {
+    clearTimeout(timer)
+    pendingFeed = null
+  }
+}
+
+function loadGallery() {
   if (nearby.value) return
   nearby.value = true
   observer?.disconnect()
-  try {
-    const res = await fetch('/data/bilibili-latest.json')
-    if (!res.ok) return
-    const payload = await res.json()
-    const items = Array.isArray(payload?.items) ? payload.items : Array.isArray(payload) ? payload : []
-    latestList.value = items
-      .filter((item) => item && item.bvid && !masterpieceBvids.has(item.bvid))
-      .slice(0, 6)
-  } catch {
-    latestList.value = []
-  }
+  refreshGallery()
+  refreshTimer = window.setInterval(refreshGallery, 300000)
+  window.addEventListener('online', refreshGallery)
+  document.addEventListener('visibilitychange', refreshGallery)
 }
 
 onMounted(() => {
@@ -265,6 +287,10 @@ onMounted(() => {
   observer.observe(section.value)
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('online', refreshGallery)
+  document.removeEventListener('visibilitychange', refreshGallery)
+  clearInterval(refreshTimer)
+  pendingFeed?.abort()
   observer?.disconnect()
   if (closeTimer) window.clearTimeout(closeTimer)
   if (lbVisible.value) unlockBackground()

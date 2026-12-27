@@ -2,44 +2,41 @@ name: Sync Bilibili Latest MMD
 
 on:
   schedule:
-    # Daily at 02:30 UTC (10:30 Beijing Time)
-    - cron: '30 2 * * *'
+    - cron: '17 */4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: bilibili-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: '20'
-
-      - name: Sync latest MMD uploads from Bilibili
+          persist-credentials: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Refresh public uploads
         run: node scripts/sync-bilibili.mjs
-
-      - name: Commit snapshot only if changed
+      - name: Check snapshot changes
         run: |
-          if [ -n "$(git status --porcelain public/data)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add public/data
-            git commit -m "chore(data): sync latest Bilibili MMD uploads"
-            git push
-          else
+          git add -- public/data/bilibili-latest.json public/data/covers/
+          git diff --cached --stat
+      - name: Publish only changed files on main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if git diff --cached --quiet; then
             echo "No Bilibili changes detected."
+            exit 0
           fi
-
-      - name: Keep scheduled workflow active (anti-60-day disable)
-        uses: gautamkrishnar/keepalive-workflow@v2
-        with:
-          committer_username: "github-actions[bot]"
-          committer_email: "41898282+github-actions[bot]@users.noreply.github.com"
-          commit_message: "chore(ci): keep scheduled workflow active"
-          time_elapsed: 50
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(data): sync latest Bilibili uploads"
+          git push origin HEAD:main
