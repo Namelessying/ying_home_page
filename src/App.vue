@@ -137,10 +137,13 @@ let toastTimer = null
 let spinTimer = null
 let dreamProgressTimer = null
 let dreamFinishTimer = null
+let posterWait = null
 let observer = null
 const cleanupPointerListeners = []
 
 function clearDreamTimers() {
+  posterWait?.abort()
+  posterWait = null
   if (dreamProgressTimer) { window.clearInterval(dreamProgressTimer); dreamProgressTimer = null }
   if (dreamFinishTimer) { window.clearTimeout(dreamFinishTimer); dreamFinishTimer = null }
 }
@@ -187,29 +190,29 @@ function maybeStartColdPreloader() {
   }
   if (reducedMotion) return
   const still = document.querySelector('#wallpaper img')
-  const stillReady = !still || (still.complete && still.naturalWidth > 0)
-  if (stillReady && document.readyState === 'complete') return
+  // A settled poster needs no overlay, even while unrelated resources load.
+  if (!still || still.complete) return
 
   clearDreamTimers()
   dreamMode.value = 'loading'
   dreamProgress.value = 18
   dreamOpen.value = true
   const openedAt = performance.now()
-  let completed = false
+  const pending = new AbortController()
+  posterWait = pending
 
   dreamProgressTimer = window.setInterval(() => {
-    if (!completed && dreamProgress.value < 90) {
+    if (dreamProgress.value < 90) {
       dreamProgress.value = Math.min(90, dreamProgress.value + (90 - dreamProgress.value) * 0.16)
     }
   }, 90)
 
   const finishColdLoad = () => {
-    if (completed) return
-    completed = true
+    if (pending.signal.aborted) return
+    clearDreamTimers()
     const elapsed = performance.now() - openedAt
     const wait = Math.max(0, 720 - elapsed)
     dreamFinishTimer = window.setTimeout(() => {
-      clearDreamTimers()
       dreamProgress.value = 100
       dreamFinishTimer = window.setTimeout(() => {
         dreamOpen.value = false
@@ -217,13 +220,9 @@ function maybeStartColdPreloader() {
     }, wait)
   }
 
-  if (still && !still.complete) {
-    still.addEventListener('load', finishColdLoad, { once: true })
-    still.addEventListener('error', finishColdLoad, { once: true })
-  } else {
-    window.addEventListener('load', finishColdLoad, { once: true })
-  }
-  window.setTimeout(finishColdLoad, 4200)
+  still.addEventListener('load', finishColdLoad, { signal: pending.signal })
+  still.addEventListener('error', finishColdLoad, { signal: pending.signal })
+  dreamFinishTimer = window.setTimeout(finishColdLoad, 4200)
 }
 
 function setClearMode(val) {

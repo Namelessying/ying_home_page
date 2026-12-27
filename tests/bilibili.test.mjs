@@ -19,7 +19,7 @@ test('latest six include collaborations and plain titles, sorted and deduplicate
 test('rejects incomplete or stale feeds, falling back on failure', async () => {
   for (const first of [null, { archives: [] }, { archives: archives.slice(0, 6) }]) {
     const list = await latest('42', new Set(), { created: 107 }, async path => {
-      if (path.startsWith('/x/series/')) return { archives }
+      if (path.startsWith('/x/space/')) return { archives }
       if (!first) throw new Error('412')
       return first
     })

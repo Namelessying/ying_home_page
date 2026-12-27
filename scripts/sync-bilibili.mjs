@@ -36,8 +36,8 @@ export function selectUploads(archives, exclude) {
 export async function latest(uid, exclude, previous, get = readData) {
   if (!/^\d+$/.test(uid)) throw new Error('Invalid UID')
   const feeds = [
-    '/x/space/arc/list?mid=' + uid,
-    '/x/series/recArchivesByKeywords?mid=' + uid + '&keywords=&ps=30&pn=1&orderby=senddate'
+    '/x/series/recArchivesByKeywords?mid=' + uid + '&keywords=&ps=30&pn=1&orderby=senddate',
+    '/x/space/arc/list?mid=' + uid
   ]
   for (const feed of feeds) {
     try {
@@ -92,7 +92,7 @@ export async function sync({ root = process.cwd(), get = readData, download = re
     // The space list is authoritative for collaborations. A contributor can
     // differ from the uploader, and the separate description API is optional.
     let desc = v.desc || cached?.desc
-    if (!cached || cached.title !== title || !desc) {
+    if (!v.desc && (!cached || cached.title !== title || !desc)) {
       try {
         const info = await get('/x/web-interface/view?bvid=' + bvid)
         if (info.bvid === bvid) desc = info.desc || desc
