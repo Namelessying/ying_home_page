@@ -51,9 +51,15 @@ test('bad cover preserves the last snapshot and no-change runs do not write or r
   await assert.rejects(sync({ root, get, download: async url => url.endsWith('2.jpg') ? new Response('html') : download() }), /Invalid cover/)
   assert.equal(await readFile(file, 'utf8'), initial)
   assert.deepEqual(await readdir(join(root, 'public/data')), ['bilibili-latest.json'])
-  await sync({ root, get, download })
+  // Character 80 is a space. Switching to the description-less feed
+  // must not alternate between a trailing space and a trimmed snapshot.
+  const long = '萤'.repeat(79) + ' 更多文字'
+  const primary = async () => ({ archives: archives.map(v => ({ ...v, desc: long })) })
+  await sync({ root, get: primary, download })
   const content = await readFile(file, 'utf8')
   assert.equal(JSON.parse(content).items.length, 6)
   await sync({ root, get, download: () => assert.fail('unexpected download') })
+  assert.equal(await readFile(file, 'utf8'), content)
+  await sync({ root, get: primary, download: () => assert.fail('unexpected download') })
   assert.equal(await readFile(file, 'utf8'), content)
 })
