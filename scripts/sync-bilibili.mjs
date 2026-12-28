@@ -108,7 +108,7 @@ export async function sync({ root = process.cwd(), get = readData, download = re
       if (!isCover(bytes, name)) throw new Error('Invalid cover for ' + bvid)
       covers.push({ path, bytes })
     }
-    items.push({ bvid, title, desc: Array.from(String(desc || '').replace(/\s+/g, ' ').trim()).slice(0, 80).join(''),
+    items.push({ bvid, title, desc: Array.from(String(desc || '').replace(/\s+/g, ' ').trim()).slice(0, 80).join('').trimEnd(),
       created, cover: '/data/covers/' + name, url: 'https://www.bilibili.com/video/' + bvid + '/' })
   }
   // Validate the entire batch before publishing any files. Keep old URLs usable for cached pages.
