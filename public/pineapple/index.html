@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#282f65" />
+    <style>html{background:#19203f}html[data-signal-boot]{background:#090a0e}</style>
+    <script>
+      if (new URLSearchParams(location.search).get('rescue') === 'success') {
+        document.documentElement.dataset.signalBoot = '';
+      }
+    </script>
     <meta name="description" content="在你自己的 Mac 上翻查与林默的聊天和文件，推导凭据并登录他的邮箱。" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="zh_CN" />
@@ -19,8 +25,8 @@
     <link rel="canonical" href="https://pineapple.namelessying.xin/" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>菠萝系统 · 林默的失踪记录</title>
-    <script type="module" crossorigin src="./assets/index-CviHSgN3.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Cn_og8ql.css">
+    <script type="module" crossorigin src="./assets/index-OjrZ2LH5.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-GFEnSG9H.css">
   </head>
   <body>
     <div id="root"></div>
