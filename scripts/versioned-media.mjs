@@ -3,20 +3,28 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 
+// Treat uploader text as data even if a title contains HTML or a replacement token.
+export function embedUploads(html, snapshot) {
+  const data = JSON.stringify(snapshot).replace(/</g, '\\u003c')
+  return html.replace('</body>', () =>
+    '<script type="application/json" id="bili-snapshot">' + data + '</script></body>')
+}
+
 export function versionedMedia() {
   const assets = new Map()
   let publicDir
 
   function rewrite(text) {
-    return text.replace(/(["'])(\/(?:img\/|music\/|fonts\/|favicon\.|apple-touch-icon\.)[^"'?\s]+)\s*\1/g,
+    return text.replace(/(["'])(\/(?:img\/|music\/|fonts\/|dream\/|favicon\.|apple-touch-icon\.)[^"'?\s]+)\s*\1/g,
       (match, quote, url) => {
         const path = decodeURI(url)
-        if (path.includes('..') || !/\.(?:mp3|webm|woff2|png|webp|jpe?g)$/i.test(path)) return match
+        if (path.includes('..') || !/\.(?:mp3|mp4|webm|woff2|png|webp|jpe?g)$/i.test(path)) return match
         if (!assets.has(path)) {
           const bytes = readFileSync(join(publicDir, path))
           const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
           const ext = extname(path)
-          const stem = ext === '.woff2' ? 'font' : basename(path, ext)
+          const prefix = path.startsWith('/dream/') ? 'dream-' : ''
+          const stem = ext === '.woff2' ? 'font' : prefix + basename(path, ext)
           assets.set(path, { name: stem + '.' + hash + ext, bytes })
         }
         return quote + '/media/' + assets.get(path).name + quote
@@ -71,7 +79,11 @@ export function versionedMedia() {
         const file = join(dir, subpage, 'index.html')
         if (!existsSync(file)) continue
         const html = page(readFileSync(file, 'utf8'))
-        writeFileSync(file, subpage ? html : prioritizeHome(inlineHomeStyle(html, dir)))
+        if (subpage) writeFileSync(file, html)
+        else {
+          const snapshot = JSON.parse(readFileSync(join(publicDir, 'data/bilibili-latest.json'), 'utf8'))
+          writeFileSync(file, embedUploads(prioritizeHome(inlineHomeStyle(html, dir)), snapshot))
+        }
       }
       mkdirSync(join(dir, 'media'), { recursive: true })
       for (const { name, bytes } of assets.values()) writeFileSync(join(dir, 'media', name), bytes)
