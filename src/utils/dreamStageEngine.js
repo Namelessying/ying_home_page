@@ -26,17 +26,19 @@ export function createDreamStageEngine(opts) {
     heroWrap,
     featherMask,
     radioTxtEl,
-    assetBase = '/dream',
     getDark = () => true,
     getStyle = () => 'A'
   } = opts
 
   const bctx = bgCanvas.getContext('2d')
   const fctx = fgCanvas.getContext('2d')
-  const sprites = ['konpeito-pink.webp', 'konpeito-mint.webp', 'konpeito-lemon.webp', 'petal-1.webp', 'petal-2.webp'].map((file) => {
+  const sprites = [
+    '/dream/konpeito-pink.webp', '/dream/konpeito-mint.webp', '/dream/konpeito-lemon.webp',
+    '/dream/petal-1.webp', '/dream/petal-2.webp'
+  ].map((file) => {
     const im = new Image()
     im.decoding = 'async'
-    im.src = `${assetBase}/${file}`
+    im.src = file
     return im
   })
 

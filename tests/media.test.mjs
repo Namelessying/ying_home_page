@@ -15,7 +15,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve))
 test('production media are byte-identical, versioned and shared by preload and picture', () => {
   const files = readdirSync('dist/media')
   const originals = new Set(readdirSync('public', { recursive: true })
-    .filter(path => /\.(mp3|webm|woff2|webp|png|jpe?g)$/i.test(path))
+    .filter(path => /\.(mp3|mp4|webm|woff2|webp|png|jpe?g)$/i.test(path))
     .map(path => createHash('sha256').update(readFileSync('public/' + path)).digest('hex')))
   for (const file of files) {
     const hash = createHash('sha256').update(readFileSync('dist/media/' + file)).digest('hex')
@@ -461,6 +461,119 @@ test('resume a broken download from the exact missing byte, never join different
   }
 })
 
+function segment(body, range, length, etag = '"v1"') {
+  return new Response(body, { status: 206, headers: {
+    'Content-Type': 'audio/mpeg', 'Content-Range': 'bytes ' + range,
+    'Content-Length': String(length), ...(etag ? { etag } : {})
+  } })
+}
+
+test('a truncated seek resumes at the absolute offset and stops at the requested end', async () => {
+  for (const [range, span, first, missing, tail, expected] of [
+    ['bytes=3-', '3-5/6', 'd', '4-5', 'ef', 'def'],
+    ['bytes=1-3', '1-3/6', 'bc', '3-3', 'd', 'bcd'],
+    ['bytes=-4', '2-5/6', 'cd', '4-5', 'ef', 'cdef']
+  ]) {
+    const sw = worker()
+    let calls = 0
+    sw.ctx.fetch = async (input, options) => {
+      if (++calls === 1) {
+        assert.equal(input.headers.get('range'), range)
+        return segment(first, span, expected.length)
+      }
+      assert.equal(options.headers.Range, 'bytes=' + missing)
+      assert.equal(options.headers['If-Range'], '"v1"')
+      return segment(tail, missing + '/6', tail.length)
+    }
+    const load = sw.get(range)
+    const res = await load.response
+    assert.equal(res.headers.get('content-range'), 'bytes ' + span)
+    assert.equal(await res.text(), expected)
+    await load.wait
+    assert.equal(calls, 2)
+    assert.equal(sw.memory.size, 0)
+  }
+})
+
+test('a seek cannot resume without a strong validator or join a mismatched or truncated tail', async () => {
+  for (const etag of [null, 'W/"v1"', '"unterminated']) {
+    const sw = worker()
+    let calls = 0
+    sw.ctx.fetch = () => { calls++; return segment('b', '1-3/6', 3, etag) }
+    const load = sw.get('bytes=1-3')
+    await assert.rejects((await load.response).text(), /Incomplete media stream/)
+    await load.wait
+    assert.equal(calls, 1)
+    assert.equal(sw.memory.size, 0)
+  }
+  for (const badTail of [
+    segment('cd', '2-3/6', 2, '"v2"'), segment('cd', '2-3/7', 2),
+    segment('cdef', '2-5/6', 4), segment('c', '2-3/6', 2)
+  ]) {
+    const sw = worker()
+    let calls = 0
+    sw.ctx.fetch = () => ++calls === 1 ? segment('b', '1-3/6', 3) : badTail
+    const load = sw.get('bytes=1-3')
+    await assert.rejects((await load.response).text(), /Invalid media continuation|Incomplete media stream/)
+    await load.wait
+    assert.equal(calls, 2)
+    assert.equal(sw.memory.size, 0)
+  }
+})
+
+test('cancelling a seek also aborts its pending continuation', async () => {
+  const sw = worker()
+  const started = Promise.withResolvers()
+  sw.ctx.fetch = (input, options) => {
+    if (!options) return segment('b', '1-3/6', 3)
+    started.resolve(options.signal)
+    return new Promise((resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(options.signal.reason))
+    })
+  }
+  const load = sw.get('bytes=1-3')
+  const reader = (await load.response).body.getReader()
+  assert.equal(new TextDecoder().decode((await reader.read()).value), 'b')
+  const signal = await started.promise
+  await reader.cancel()
+  await load.wait
+  assert.equal(signal.aborted, true)
+  assert.equal(sw.memory.size, 0)
+})
+
+test('concurrent saves of two versions cannot evict each other or an unrelated file', async () => {
+  const sw = worker()
+  sw.ctx.fetch = () => segment('abcdef', '0-5/6', 6)
+  await Promise.all(['test.1111111111111111', 'test.2222222222222222', 'other.1111111111111111'].map(async name => {
+    const load = sw.get('bytes=0-', '/media/' + name + '.mp3')
+    assert.equal(await (await load.response).text(), 'abcdef')
+    await load.wait
+  }))
+  assert.equal(sw.memory.size, 2)
+  assert.ok(sw.memory.has('https://fixture.test/media/other.1111111111111111.mp3'))
+})
+
+test('a failed cache write preserves the old version and does not block later writes', async () => {
+  const sw = worker()
+  sw.ctx.fetch = () => segment('abcdef', '0-5/6', 6)
+  const cache = await sw.ctx.caches.open()
+  const put = cache.put
+  const oldPath = '/media/test.1111111111111111.mp3'
+  const newPath = '/media/test.2222222222222222.mp3'
+  async function play(path) {
+    const load = sw.get('bytes=0-', path)
+    assert.equal(await (await load.response).text(), 'abcdef')
+    await load.wait
+  }
+  await play(oldPath)
+  cache.put = async () => { throw new Error('Quota exceeded') }
+  await play(newPath)
+  assert.deepEqual([...sw.memory.keys()], ['https://fixture.test' + oldPath])
+  cache.put = put
+  await play(newPath)
+  assert.deepEqual([...sw.memory.keys()], ['https://fixture.test' + newPath])
+})
+
 test('entry and shared font hints reuse the exact production URLs before inline CSS', () => {
   const html = read('dist/index.html')
   const entry = html.match(/<script type="module" crossorigin src="([^"]+)"/)[1]
@@ -763,6 +876,7 @@ test('desktop wallpaper recovers from autoplay denial and tab suspension without
     .split('</script>')[0].replace(/^import .*$/gm, '')
   const ctx = {
     window, document, ref: value => ({ value }), nextTick, allowWallpaper,
+    defineProps: () => ({}), watch: () => {},
     connection: () => ({ effectiveType: '3g', downlink: 1 }),
     onMounted: fn => { ctx.mount = fn }, onBeforeUnmount: fn => { ctx.unmount = fn }
   }

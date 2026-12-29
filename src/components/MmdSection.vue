@@ -95,13 +95,13 @@
       </div>
     </div>
 
-    <!-- Bilibili Auto-Synced Latest Uploads (Auto-hides cleanly when empty/missing) -->
+    <!-- Start with the published snapshot and refresh without clearing cards. -->
     <template v-if="latestList.length">
       <div class="sub-badge-row reveal is-in">
         <div class="sub-badge glass-strong">
           <span class="sync-wave" aria-hidden="true"><i></i><i></i><i></i></span>
           <span>B站最新投稿</span>
-          <span class="sub-badge-note">每4小时检查更新 · UID {{ mmdData.bilibiliUid }}</span>
+          <span class="sub-badge-note">计划每2小时检查更新 · UID {{ mmdData.bilibiliUid }}</span>
         </div>
       </div>
       <div class="sync-grid">
@@ -241,30 +241,55 @@ function stepLightbox(delta) {
 
 let pendingFeed
 let refreshTimer
-let lastLoaded = 0
+let lastLoaded = -Infinity
+let revision = 0
+let failures = 0
+const refreshDelay = 300000
+
+function acceptSnapshot(data) {
+  const timestamp = Date.parse(data?.updatedAt)
+  if (data?.uid !== mmdData.bilibiliUid || !Number.isFinite(timestamp) || timestamp < revision ||
+      !Array.isArray(data.items) || data.items.length !== 6) return false
+
+  const seen = new Set(masterpieceBvids)
+  const items = []
+  for (const item of data.items) {
+    const { bvid, title, created, cover, desc } = item || {}
+    const match = typeof cover === 'string' && /^\/data\/covers\/(BV[\da-zA-Z]{10})\.[a-f0-9]{12}\.(?:jpe?g|webp|png)$/.exec(cover)
+    if (!match || match[1] !== bvid || seen.has(bvid) ||
+        !Number.isSafeInteger(created) || created <= 0 || (items.length && created > items[items.length - 1].created) ||
+        typeof title !== 'string' || !title.trim() || typeof desc !== 'string') return false
+    seen.add(bvid)
+    items.push({ bvid, title, created, cover, desc, url: 'https://www.bilibili.com/video/' + bvid + '/' })
+  }
+  if (latestList.value.length && items[0].created < latestList.value[0].created) return false
+  if (timestamp !== revision || !latestList.value.length) latestList.value = items
+  revision = timestamp
+  return true
+}
 
 async function refreshGallery() {
-  if (!nearby.value || pendingFeed || document.hidden || Date.now() - lastLoaded < 300000) return
+  if (!nearby.value || pendingFeed || document.hidden || Date.now() - lastLoaded < refreshDelay) return
+  window.clearTimeout(refreshTimer)
   const request = new AbortController()
   pendingFeed = request
   const timer = window.setTimeout(() => request.abort(), 15000)
   try {
     const res = await fetch('/data/bilibili-latest.json', { cache: 'no-cache', signal: request.signal })
-    if (!res.ok) return
-    const payload = await res.json()
-    if (payload.uid !== mmdData.bilibiliUid || !Array.isArray(payload.items)) return
-    const items = payload.items
-      .filter(item => item && /^BV[0-9A-Za-z]{10}$/.test(item.bvid) && !masterpieceBvids.has(item.bvid))
-      .slice(0, 6)
-    if (items.length) {
-      latestList.value = items
-      lastLoaded = Date.now()
-    }
+    const payload = res.ok && await res.json()
+    if (request.signal.aborted || !acceptSnapshot(payload)) throw new Error('Unavailable snapshot')
+    failures = 0
+    lastLoaded = Date.now()
   } catch {
-    // Keep the last successful list during a network interruption.
+    // Keep the last complete snapshot. Back off after two quick retries.
+    failures++
   } finally {
-    clearTimeout(timer)
+    window.clearTimeout(timer)
     pendingFeed = null
+    if (nearby.value) {
+      const delay = failures === 1 ? 3000 : failures === 2 ? 15000 : refreshDelay
+      refreshTimer = window.setTimeout(refreshGallery, delay)
+    }
   }
 }
 
@@ -272,8 +297,11 @@ function loadGallery() {
   if (nearby.value) return
   nearby.value = true
   observer?.disconnect()
+  const initial = document.getElementById('bili-snapshot')?.textContent
+  if (initial) {
+    try { acceptSnapshot(JSON.parse(initial)) } catch { /* fall back to the live request */ }
+  }
   refreshGallery()
-  refreshTimer = window.setInterval(refreshGallery, 300000)
   window.addEventListener('online', refreshGallery)
   document.addEventListener('visibilitychange', refreshGallery)
 }
@@ -287,9 +315,10 @@ onMounted(() => {
   observer.observe(section.value)
 })
 onBeforeUnmount(() => {
+  nearby.value = false
   window.removeEventListener('online', refreshGallery)
   document.removeEventListener('visibilitychange', refreshGallery)
-  clearInterval(refreshTimer)
+  window.clearTimeout(refreshTimer)
   pendingFeed?.abort()
   observer?.disconnect()
   if (closeTimer) window.clearTimeout(closeTimer)

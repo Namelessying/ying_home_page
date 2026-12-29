@@ -2,6 +2,7 @@
 const STORE = 'ying-media-v1'
 const LIMIT = 16 * 1024 * 1024
 const VERSIONED = /^\/media\/[\w-]+\.[0-9a-f]{16}\.(mp3|webm)$/
+let cacheWrites = Promise.resolve()
 
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
 
@@ -23,6 +24,29 @@ self.addEventListener('fetch', event => {
   }))
 })
 
+function bounds(range, size) {
+  const [from, to] = range.slice(6).split('-')
+  const start = from ? Number(from) : Math.max(0, size - Number(to))
+  const end = from && to ? Math.min(Number(to), size - 1) : size - 1
+  return { start, end }
+}
+
+// Content-Length measures this response. Content-Range gives its position in the file.
+function mediaSpan(response, range, size) {
+  if (!Number.isSafeInteger(size) || size <= 0 || size > LIMIT) return
+  if (response.status === 200 && !response.headers.has('content-range')) {
+    return { start: 0, end: size - 1, total: size }
+  }
+  if (response.status !== 206 || !range) return
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range'))
+  if (!match) return
+  const [start, end, total] = match.slice(1).map(Number)
+  if (!Number.isSafeInteger(total) || end >= total || end - start + 1 !== size) return
+  const requested = bounds(range, total)
+  if (start !== requested.start || end > requested.end) return
+  return { start, end, total }
+}
+
 async function serve(req, range, finish) {
   let cache
   try {
@@ -43,9 +67,8 @@ async function serve(req, range, finish) {
   }
   const response = await openMedia(req, range)
   const size = Number(response.headers.get('content-length'))
-  const entire = response.status === 200 || (response.status === 206 &&
-    response.headers.get('content-range') === 'bytes 0-' + (size - 1) + '/' + size)
-  if (!entire || !response.body || !(size > 0 && size <= LIMIT) ||
+  const span = mediaSpan(response, range, size)
+  if (!span || !response.body ||
       !/^(audio\/mpeg|video\/webm)/i.test(response.headers.get('content-type')) ||
       response.headers.has('content-encoding') || response.type === 'opaque') {
     finish()
@@ -54,7 +77,8 @@ async function serve(req, range, finish) {
   // Do not clone/tee a Range response: a metadata-only preload may stop after a few bytes.
   // Read on demand, forwarding immediately. Only complete files enter Cache Storage.
   let reader = response.body.getReader()
-  const chunks = []
+  const entire = size === span.total
+  const chunks = entire ? [] : null
   const etag = response.headers.get('etag')
   let received = 0
   let recovery
@@ -64,7 +88,7 @@ async function serve(req, range, finish) {
   // the missing bytes once, and only if the server proves it is the same file.
   async function readNext() {
     const canResume = () => !cancelled && !req.signal?.aborted && !recovery &&
-      received > 0 && received < size && etag?.startsWith('"')
+      received > 0 && received < size && /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag)
     try {
       const part = await reader.read()
       if (!part.done || !canResume()) return part
@@ -72,13 +96,14 @@ async function serve(req, range, finish) {
       if (!canResume()) throw error
     }
     recovery = new AbortController()
+    const offset = span.start + received
     const tail = await fetch(req.url, {
       mode: 'same-origin', redirect: 'error', credentials: req.credentials, signal: recovery.signal,
-      headers: { Range: 'bytes=' + received + '-', 'If-Range': etag }
+      headers: { Range: 'bytes=' + offset + '-' + (entire ? '' : span.end), 'If-Range': etag }
     })
     if (cancelled || tail.status !== 206 || !tail.body || tail.headers.get('etag') !== etag ||
         tail.headers.has('content-encoding') ||
-        tail.headers.get('content-range') !== 'bytes ' + received + '-' + (size - 1) + '/' + size ||
+        tail.headers.get('content-range') !== 'bytes ' + offset + '-' + span.end + '/' + span.total ||
         Number(tail.headers.get('content-length')) !== size - received) {
       recovery.abort()
       throw new Error('Invalid media continuation')
@@ -95,12 +120,16 @@ async function serve(req, range, finish) {
         if (done) {
           if (received !== size) throw new Error('Incomplete media stream')
           controller.close()
-          finish(save(cache, req.url, response.headers, chunks).catch(() => {}))
+          // Serialize put + eviction across tabs, without delaying playback.
+          if (chunks) {
+            cacheWrites = cacheWrites.then(() => save(cache, req.url, response.headers, chunks)).catch(() => {})
+          }
+          finish(chunks ? cacheWrites : undefined)
           return
         }
         received += value.byteLength
         if (received > size) throw new Error('Invalid media size')
-        chunks.push(value.slice())
+        chunks?.push(value.slice())
         controller.enqueue(value)
       } catch (error) {
         finish()
@@ -156,9 +185,7 @@ async function save(cache, url, original, chunks) {
 
 async function sliceResponse(response, range) {
   const blob = await response.blob()
-  const [from, to] = range.slice(6).split('-')
-  const start = from ? Number(from) : Math.max(0, blob.size - Number(to))
-  const end = from && to ? Math.min(Number(to), blob.size - 1) : blob.size - 1
+  const { start, end } = bounds(range, blob.size)
   if (start > end || start >= blob.size) {
     return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + blob.size } })
   }

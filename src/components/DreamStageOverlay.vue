@@ -173,8 +173,8 @@ function cycleStyle() {
 function cycleThemeOverride() {
   if (localThemeOverride.value === 'auto') {
     localThemeOverride.value = siteTheme.value === 'dark' ? 'light' : 'dark'
-  } else if (localThemeOverride.value === 'dark') {
-    localThemeOverride.value = 'light'
+  } else if (localThemeOverride.value !== siteTheme.value) {
+    localThemeOverride.value = siteTheme.value
   } else {
     localThemeOverride.value = 'auto'
   }
@@ -211,14 +211,23 @@ async function mountEngine() {
     heroWrap: heroWrapRef.value,
     featherMask: featherMaskRef.value,
     radioTxtEl: radioTxtRef.value,
-    assetBase: '/dream',
     getDark: () => isDarkResolved.value,
     getStyle: () => activeStyle.value
   })
-  engine.start()
-  videoRef.value?.play?.().catch(() => {})
+  syncStagePlayback()
   if (props.mode === 'pure') bumpUi()
   else skipTimer = window.setTimeout(() => { allowSkip.value = true }, 700)
+}
+
+function syncStagePlayback() {
+  if (!engine || !props.open) return
+  if (document.hidden) {
+    engine.stop()
+    videoRef.value?.pause()
+    return
+  }
+  engine.start()
+  videoRef.value?.play().catch(() => {})
 }
 
 function finishExit() {
@@ -252,6 +261,7 @@ watch(
 )
 
 onMounted(() => {
+  document.addEventListener('visibilitychange', syncStagePlayback)
   themeObserver = new MutationObserver(() => {
     siteTheme.value = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
   })
@@ -259,6 +269,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', syncStagePlayback)
   if (exitTimer) window.clearTimeout(exitTimer)
   themeObserver?.disconnect()
   teardownEngine()

@@ -2,7 +2,7 @@ name: Sync Bilibili Latest MMD
 
 on:
   schedule:
-    - cron: '17 */4 * * *'
+    - cron: '43 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: ${{ github.ref == 'refs/heads/main' }}
+          # Only fetch the uploader config, feed and cached covers, not the site's large media.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/sync-bilibili.mjs
+            /src/data/mmd.json
+            /public/data/bilibili-latest.json
+            /public/data/covers/
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
