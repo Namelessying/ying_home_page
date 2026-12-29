@@ -51,9 +51,11 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { connection, allowWallpaper } from '../composables/mediaNetwork'
 
+const props = defineProps({ suspended: Boolean })
+const isSuspended = () => props.suspended || document.hidden
 const useVideo = ref(false)
 const videoRef = ref(null)
 const motesRef = ref(null)
@@ -84,14 +86,23 @@ const net = connection()
 let retryTimer
 let retried = false
 let buffering = false
+let resumeTime = 0
+let nextGestureRetry = 0
+
+function cancelRetry() {
+  window.clearTimeout(retryTimer)
+  retryTimer = null
+  buffering = false
+}
 
 function watchBuffer() {
   const video = videoRef.value
-  if (!video || retried || document.hidden) return
+  if (!video || video.error || retried || isSuspended()) return
   buffering = true
   window.clearTimeout(retryTimer)
   retryTimer = window.setTimeout(() => {
-    if (video !== videoRef.value || document.hidden || !buffering || video.readyState >= 3) return
+    retryTimer = null
+    if (video !== videoRef.value || isSuspended() || !buffering || video.readyState >= 3) return
     retryVideo(video)
   }, 12000)
 }
@@ -100,35 +111,41 @@ function onVideoProgress() {
   if (buffering) watchBuffer()
 }
 
-function retryVideo(video) {
-  if (retried || !useVideo.value || document.hidden) return
-  retried = true
-  buffering = false
+function restartVideo(video, direct = false) {
+  cancelRetry()
   videoReady.value = false
-  const time = video.currentTime
-  const direct = new URL(video.src)
-  direct.searchParams.set('direct', '1')
-  video.src = direct.href
-  if (time > 0) video.currentTime = time
+  // A failed load can reset currentTime before the next recovery attempt.
+  if (video.currentTime > 0) resumeTime = video.currentTime
+  const url = new URL(video.src)
+  if (direct) url.searchParams.set('direct', '1')
+  if (video.src !== url.href) video.src = url.href
+  else video.load()
+  if (resumeTime > 0) video.currentTime = resumeTime
+}
+
+function retryVideo(video) {
+  if (retried || !useVideo.value || isSuspended() || window.navigator?.onLine === false) return
+  retried = true
+  restartVideo(video, true)
   syncBgPlayback()
 }
 
 function onPlaying(event) {
-  if (event.target !== videoRef.value || !useVideo.value || document.hidden) return
+  if (event.target !== videoRef.value || !useVideo.value || isSuspended()) return
   videoReady.value = true
-  buffering = false
-  window.clearTimeout(retryTimer)
+  resumeTime = 0
+  cancelRetry()
 }
 
 function onVideoError(event) {
   const video = event.target
   if (video !== videoRef.value) return
   videoReady.value = false
-  window.clearTimeout(retryTimer)
-  buffering = false
+  cancelRetry()
   // Keep the poster visible. Allow a single automatic retry for network, decode or source errors.
   if (retried || ![2, 3, 4].includes(video.error?.code)) return
   retryTimer = window.setTimeout(() => {
+    retryTimer = null
     if (video === videoRef.value && video.error) retryVideo(video)
   }, 1800)
 }
@@ -136,7 +153,7 @@ function onVideoError(event) {
 async function syncBgPlayback() {
   reducedMotion.value = motionMQ.matches
   if (!allowWallpaper(net, compactTouchMQ.matches, reducedMotion.value)) {
-    window.clearTimeout(retryTimer)
+    cancelRetry()
     const video = videoRef.value
     if (video) {
       video.pause()
@@ -144,21 +161,28 @@ async function syncBgPlayback() {
       video.load()
     }
     useVideo.value = videoReady.value = false
-    retried = buffering = false
+    retried = false
+    resumeTime = nextGestureRetry = 0
     return
   }
-  if (document.hidden) {
-    window.clearTimeout(retryTimer)
-    buffering = false
+  if (isSuspended()) {
+    cancelRetry()
     videoRef.value?.pause()
     return
   }
   useVideo.value = true
   await nextTick()
   const video = videoRef.value
-  if (!video || !useVideo.value || document.hidden) return
-  if (!video.paused && !video.error && !video.ended && videoReady.value) return
-  if (video.error) video.load()
+  if (!video || !useVideo.value || isSuspended()) return
+  if (!video.paused && !video.error && !video.ended && videoReady.value) {
+    if (video.readyState < 3 && !buffering) watchBuffer()
+    return
+  }
+  if (video.error) {
+    // Network estimate changes and tab switches must not loop on a broken source.
+    if (retried || retryTimer != null || window.navigator?.onLine === false) return
+    restartVideo(video)
+  }
   video.muted = true
   if (video.readyState < 3 && !buffering) watchBuffer()
   try {
@@ -168,8 +192,7 @@ async function syncBgPlayback() {
     if (video === videoRef.value && error.name !== 'AbortError') {
       videoReady.value = false
       if (error.name === 'NotAllowedError') {
-        buffering = false
-        window.clearTimeout(retryTimer)
+        cancelRetry()
       }
     }
   }
@@ -207,12 +230,31 @@ function onClickSpark(e) {
 // Retry in a real user gesture, leaving an active stream alone.
 function resumeOnInteraction() {
   const video = videoRef.value
-  if (!document.hidden && video?.paused && !video.error) syncBgPlayback()
+  if (!video || isSuspended() || !useVideo.value) return
+  if (video.error) {
+    // A transient network error may never produce an offline/online event.
+    if (video.error.code !== 2 || retryTimer != null || window.navigator?.onLine === false ||
+        Date.now() < nextGestureRetry) return
+    nextGestureRetry = Date.now() + 15000
+    retried = true
+    restartVideo(video)
+  } else if (!video.paused) return
+  syncBgPlayback()
+}
+
+function onOnline() {
+  const video = videoRef.value
+  if (video?.error && video.error.code !== 2) return
+  retried = false
+  cancelRetry()
+  syncBgPlayback()
 }
 
 function onPageShow(event) {
   if (event.persisted) syncBgPlayback()
 }
+
+watch(() => props.suspended, syncBgPlayback)
 
 onMounted(() => {
   document.addEventListener('click', resumeOnInteraction, true)
@@ -222,7 +264,7 @@ onMounted(() => {
   compactTouchMQ.addEventListener('change', syncBgPlayback)
   motionMQ.addEventListener('change', syncBgPlayback)
   net?.addEventListener?.('change', syncBgPlayback)
-  window.addEventListener('online', syncBgPlayback)
+  window.addEventListener('online', onOnline)
   document.addEventListener('visibilitychange', syncBgPlayback)
   if (!reducedMotion.value) {
     window.addEventListener('mousemove', onMouseMove, { passive: true })
@@ -231,14 +273,14 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.clearTimeout(retryTimer)
+  cancelRetry()
   document.removeEventListener('click', resumeOnInteraction, true)
   document.removeEventListener('keydown', resumeOnInteraction, true)
   window.removeEventListener('pageshow', onPageShow)
   compactTouchMQ.removeEventListener('change', syncBgPlayback)
   motionMQ.removeEventListener('change', syncBgPlayback)
   net?.removeEventListener?.('change', syncBgPlayback)
-  window.removeEventListener('online', syncBgPlayback)
+  window.removeEventListener('online', onOnline)
   document.removeEventListener('visibilitychange', syncBgPlayback)
   window.removeEventListener('mousemove', onMouseMove)
   document.removeEventListener('click', onClickSpark)

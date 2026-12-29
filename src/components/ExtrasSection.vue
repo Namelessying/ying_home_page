@@ -181,9 +181,10 @@
         </svg>
         <div class="dream-mini-feather">
           <video
-            src="/dream/byakuya-pingpong.mp4"
-            poster="/dream/poster.webp"
-            autoplay
+            ref="preview"
+            :src="loaded ? '/dream/byakuya-pingpong.mp4' : undefined"
+            :poster="loaded ? '/dream/poster.webp' : undefined"
+            preload="none"
             muted
             loop
             playsinline
@@ -216,6 +217,47 @@
 </template>
 
 <script setup>
+import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import extrasData from '../data/extras.json'
 defineEmits(['open-dream'])
+const props = defineProps({ suspended: Boolean })
+const preview = ref(null)
+const loaded = ref(false)
+let nearby = false
+let observer
+
+async function syncPreview() {
+  const video = preview.value
+  if (!video) return
+  if (!nearby || props.suspended || document.hidden) {
+    if (!video.paused) video.pause()
+    return
+  }
+  if (!loaded.value) {
+    loaded.value = true
+    await nextTick()
+  }
+  if (video !== preview.value || !nearby || props.suspended || document.hidden || !video.paused) return
+  video.muted = true
+  video.play().catch(() => {}) // The poster remains visible if autoplay is denied.
+}
+
+watch(() => props.suspended, syncPreview)
+onMounted(() => {
+  document.addEventListener('visibilitychange', syncPreview)
+  if (!('IntersectionObserver' in window)) {
+    nearby = true
+    syncPreview()
+    return
+  }
+  observer = new IntersectionObserver(entries => {
+    nearby = entries[entries.length - 1].isIntersecting
+    syncPreview()
+  }, { rootMargin: '320px 0px' })
+  observer.observe(preview.value)
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  document.removeEventListener('visibilitychange', syncPreview)
+})
 </script>

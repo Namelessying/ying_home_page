@@ -1,5 +1,5 @@
 <template>
-  <BackgroundStage />
+  <BackgroundStage :suspended="dreamOpen && dreamMode === 'pure'" />
 
   <!-- Clear-Screen Restore Capsule -->
   <button
@@ -85,7 +85,7 @@
       />
       <SitesSection ref="sitesRef" />
       <MmdSection ref="mmdRef" />
-      <ExtrasSection @open-dream="openDreamStage" />
+      <ExtrasSection :suspended="dreamOpen || clearMode" @open-dream="openDreamStage" />
     </main>
 
     <SiteFooter @trigger-egg="revealSecret(true)" />
@@ -124,7 +124,7 @@ const isMusicPlaying = ref(false)
 const secretRevealed = ref(false)
 const avatarSpinning = ref(false)
 const toastShow = ref(false)
-const dreamOpen = ref(false)
+const dreamOpen = ref(new URLSearchParams(window.location.search).get('dream') === '1')
 const dreamMode = ref('pure')
 const dreamProgress = ref(0)
 
