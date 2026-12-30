@@ -26,11 +26,13 @@ test('production media are byte-identical, versioned and shared by preload and p
   assert.ok(main.includes('<style data-home>'))
   assert.doesNotMatch(main, /<link rel="stylesheet"/)
   assert.ok(main.indexOf('rel="preload"') < main.indexOf('<style'))
-  const js = read('dist/assets/' + readdirSync('dist/assets').find(file => file.endsWith('.js')))
+  const entry = main.match(/<script type="module"[^>]* src="(\/assets\/index-[\w-]+\.js)"/)?.[1]
+  assert.ok(entry, 'production HTML loads the homepage entry')
+  const js = read('dist' + entry)
   for (const file of ['poster', 'image']) {
     const url = '/media/' + files.find(name => name.startsWith(file + '.'))
     assert.ok(main.includes('href="' + url + '"'))
-    for (const prefix of ['', 'friends/', 'messageboard/']) {
+    for (const prefix of ['', 'friends/', 'messageboard/', 'notes/', 'thoughts/']) {
       const html = read('dist/' + prefix + 'index.html')
       assert.ok(html.includes((file === 'poster' ? 'src' : 'srcset') + '="' + url + '"'))
       assert.doesNotMatch(html, /\/img\/wallpaper|\/fonts\/local-fonts.css/)

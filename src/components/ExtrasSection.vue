@@ -5,7 +5,7 @@
         <span class="section-num is-amber">03</span>
         <h2 id="extras-heading" class="section-title">彩蛋与工具</h2>
         <span class="section-sep" aria-hidden="true"></span>
-        <span class="section-sub">主站小页、Notion档案与macOS开源小工具</span>
+        <span class="section-sub">主站小页、友链与书架、macOS 开源小工具</span>
       </div>
     </div>
 
@@ -107,7 +107,9 @@
         <div
           v-for="(shelf, idx) in extrasData.shelves"
           :key="shelf.id"
-          class="shelf-card interactive-card reveal"
+          class="shelf-card reveal"
+          :id="shelf.books ? 'bookshelf' : undefined"
+          :class="shelf.books ? 'library-shelf' : 'interactive-card'"
           :style="{ '--reveal-delay': `${idx * 95}ms` }"
         >
           <div class="shelf-head">
@@ -118,26 +120,15 @@
             >{{ shelf.badge }}</span>
           </div>
 
-          <div class="shelf-visual-strip" aria-hidden="true">
-            <template v-if="shelf.id === 'notion'">
-              <div class="notion-pages">
-                <span class="mini-page is-friends-page">FRIENDS</span>
-                <span class="mini-page">NOTES</span>
-                <span class="mini-page">DREAMS</span>
-              </div>
-              <span style="font-family:var(--font-display);font-size:10.5px;font-weight:700;color:#4f46e5">PUBLIC SYNC</span>
-            </template>
-
-            <template v-else>
-              <div class="mini-dock" title="悬停试试DockZoom缩放动效">
-                <span class="dock-slot"><span class="dock-squircle">DZ</span></span>
-                <span class="dock-slot"><span class="dock-squircle">IL</span></span>
-                <span class="dock-slot"><span class="dock-squircle">SQ</span></span>
-                <span class="dock-slot"><span class="dock-squircle">01</span></span>
-                <span class="dock-slot"><span class="dock-squircle">⌘</span></span>
-              </div>
-              <span class="ime-chip"><i></i>中 / EN LOCK</span>
-            </template>
+          <div v-if="shelf.id === 'macos'" class="shelf-visual-strip" aria-hidden="true">
+            <div class="mini-dock" title="悬停试试DockZoom缩放动效">
+              <span class="dock-slot"><span class="dock-squircle">DZ</span></span>
+              <span class="dock-slot"><span class="dock-squircle">IL</span></span>
+              <span class="dock-slot"><span class="dock-squircle">SQ</span></span>
+              <span class="dock-slot"><span class="dock-squircle">01</span></span>
+              <span class="dock-slot"><span class="dock-squircle">⌘</span></span>
+            </div>
+            <span class="ime-chip"><i></i>中 / EN LOCK</span>
           </div>
 
           <div class="shelf-list">
@@ -162,6 +153,7 @@
                 <span>{{ item.internal ? '→' : '↗' }}</span>
               </span>
             </a>
+            <ReadingShelf v-if="shelf.books" :books="shelf.books" />
           </div>
         </div>
       </div>
@@ -218,6 +210,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import ReadingShelf from './ReadingShelf.vue'
 import extrasData from '../data/extras.json'
 defineEmits(['open-dream'])
 const props = defineProps({ suspended: Boolean })

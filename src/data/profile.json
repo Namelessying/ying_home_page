@@ -40,14 +40,6 @@
     { "label": "熊子厨", "ink": "#e11d48", "bg": "#ffe4e6", "line": "rgba(225,29,72,0.20)" },
     { "label": "深海", "ink": "#1d4ed8", "bg": "#dbeafe", "line": "rgba(29,78,216,0.20)" }
   ],
-  "skills": [
-    { "name": "MikuMikuDance", "role": "3D渲染", "score": 85, "from": "#1f8a8a", "to": "#39c5bb", "ink": "#147a7a", "bg": "#f1faf9" },
-    { "name": "Python", "role": "脚本开发", "score": 78, "from": "#0284c7", "to": "#38bdf8", "ink": "#0369a1", "bg": "#f2f8fd" },
-    { "name": "Excel", "role": "数据建模", "score": 88, "from": "#059669", "to": "#34d399", "ink": "#047857", "bg": "#f2fbf7" },
-    { "name": "Capcut", "role": "视频剪辑", "score": 90, "from": "#db2777", "to": "#f472b6", "ink": "#be185d", "bg": "#fdf4f8" },
-    { "name": "SPSS", "role": "统计分析", "score": 80, "from": "#4f46e5", "to": "#818cf8", "ink": "#4338ca", "bg": "#f5f5fe" },
-    { "name": "MySQL", "role": "数据库", "score": 78, "from": "#d97706", "to": "#fbbf24", "ink": "#b45309", "bg": "#fef9ef" }
-  ],
   "socials": [
     { "id": "bilibili", "label": "B站主页", "url": "https://space.bilibili.com/432231153" },
     { "id": "youtube", "label": "YouTube", "url": "https://www.youtube.com/playlist?list=PLsBPKVLwNM-7ju9UI8BpAL41VJ_rC8fF_" },

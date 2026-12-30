@@ -78,6 +78,7 @@
     <main class="main-flow">
       <AboutSection
         ref="aboutRef"
+        :suspended="dreamOpen || clearMode"
         :clock="clock"
         :secret-revealed="secretRevealed"
         :avatar-spinning="avatarSpinning"
@@ -328,7 +329,7 @@ function onKeyDown(e) {
 function setupInteractiveHover() {
   if (reducedMotion || !window.matchMedia('(hover: hover)').matches) return
   const FLAT_WIDE_SELECTOR =
-    '.about-banner, .skill-panel, .noir-arg-card, .creator-portal-card, .shelf-card, .tile-card.is-wide, .dream-portal-card'
+    '.about-banner, .noir-arg-card, .creator-portal-card, .shelf-card, .tile-card.is-wide, .dream-portal-card'
 
   let activeCard = null
   let activeMag = null
