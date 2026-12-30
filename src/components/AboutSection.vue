@@ -124,58 +124,18 @@
       <span>你发现了一个秘密 →</span>
     </a>
 
-    <!-- Multi-Color RPG / Studio Skill Matrix Panel -->
-    <article class="skill-panel interactive-card reveal" style="--reveal-delay: 90ms" aria-labelledby="skill-heading">
-      <div class="skill-head">
-        <div class="skill-head-left">
-          <h2 id="skill-heading" class="skill-title">能力面板</h2>
-          <span class="skill-kicker">SKILL MATRIX</span>
-        </div>
-        <div class="skill-summary">
-          <span>{{ profile.skills.length }}项核心技能</span>
-          <span class="skill-avg-pill">AVG {{ avgScore }}</span>
-        </div>
-      </div>
-      <div id="skillGrid" class="skill-grid">
-        <div
-          v-for="(sk, idx) in profile.skills"
-          :key="sk.name"
-          class="skill-cell"
-          :style="{ '--sk-from': sk.from, '--sk-to': sk.to, '--sk-ink': sk.ink, '--sk-bg': sk.bg }"
-        >
-          <div class="skill-row-top">
-            <div class="skill-name-wrap">
-              <span class="skill-name">{{ sk.name }}</span>
-              <span class="skill-role">{{ sk.role }}</span>
-            </div>
-            <span class="skill-score">{{ sk.score }}<small>/100</small></span>
-          </div>
-          <div
-            class="skill-bar-track"
-            role="progressbar"
-            :aria-valuenow="sk.score"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-label="`${sk.name}熟练度${sk.score}`"
-          >
-            <div
-              class="skill-bar-fill"
-              :style="{ '--target-w': `${sk.score}%`, '--bar-delay': `${idx * 95}ms` }"
-            ></div>
-            <div class="skill-bar-ticks" aria-hidden="true"></div>
-          </div>
-        </div>
-      </div>
-    </article>
+    <StarSea :suspended="suspended" />
   </section>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import profile from '../data/profile.json'
+import StarSea from './StarSea.vue'
 
 defineProps({
   clock: { type: Object, required: true },
+  suspended: Boolean,
   secretRevealed: { type: Boolean, default: false },
   avatarSpinning: { type: Boolean, default: false }
 })
@@ -202,11 +162,6 @@ const qIndex = ref(0)
 const quoteFading = ref(false)
 const progressKey = ref(0)
 const reducedMotion = ref(false)
-
-const avgScore = computed(() => {
-  const sum = profile.skills.reduce((acc, s) => acc + s.score, 0)
-  return (sum / profile.skills.length).toFixed(1)
-})
 
 function lockQuoteHeight() {
   const vp = quoteViewportRef.value

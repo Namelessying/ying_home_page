@@ -21,7 +21,7 @@ test('the production homepage includes the exact release feed without inserting 
   for (const v of feed.items) assert.ok(readFileSync('dist' + v.cover).length > 512)
 })
 
-function gallery(fetch, initial = feed) {
+function gallery(fetch, initial = feed, defer = false) {
   const timers = new Map()
   const window = Object.assign(new EventTarget(), {
     setTimeout(fn, ms) { timers.set(fn, ms); return fn },
@@ -36,6 +36,15 @@ function gallery(fetch, initial = feed) {
     latestList: { value: [] }, nearby: { value: false }, observer: null,
     closeTimer: null, lbVisible: { value: false },
     onMounted: fn => { ctx.start = fn }, onBeforeUnmount: fn => { ctx.stop = fn }
+  }
+  if (defer) {
+    window.location = { hash: '#bookshelf' }
+    window.IntersectionObserver = ctx.IntersectionObserver = class {
+      constructor(fn) { ctx.enter = () => fn([{ isIntersecting: true }]) }
+      observe() {}
+      disconnect() {}
+    }
+    ctx.section = { value: {} }
   }
   runInNewContext(logic, ctx)
   ctx.start()
@@ -108,4 +117,21 @@ test('timed-out refresh is retried, concurrent events coalesce, unmount cancels 
   g.window.dispatchEvent(new Event('online'))
   assert.equal(calls, 2)
   assert.equal(g.timers.size, 0)
+})
+
+test('deep links get the feed layout before any gallery or cover request', async () => {
+  let requests = 0
+  const g = gallery(async () => {
+    requests++
+    return { ok: true, json: async () => feed }
+  }, feed, true)
+  assert.equal(g.latestList.value.length, 6)
+  assert.equal(g.nearby.value, false)
+  assert.equal(requests, 0)
+  assert.ok(script.includes('<img v-if="nearby" class="sync-thumb"'))
+  g.enter()
+  await tick()
+  assert.equal(g.nearby.value, true)
+  assert.equal(requests, 1)
+  g.stop()
 })

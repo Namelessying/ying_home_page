@@ -114,7 +114,8 @@
           target="_blank"
           rel="noopener noreferrer"
         >
-          <img class="sync-thumb" :src="item.cover" :alt="item.title" loading="lazy" />
+          <img v-if="nearby" class="sync-thumb" :src="item.cover" :alt="item.title" loading="lazy" />
+          <span v-else class="sync-thumb" aria-hidden="true"></span>
           <div class="sync-info">
             <h3 class="sync-title">{{ item.title }}</h3>
             <p class="sync-desc">{{ item.desc || '点击前往B站观看完整视频' }}</p>
@@ -293,14 +294,17 @@ async function refreshGallery() {
   }
 }
 
+// Reserve the six cards before the browser resolves #extras or #bookshelf.
+// Only their embedded metadata is used here. Cover requests still wait for nearby.
+const initial = document.getElementById('bili-snapshot')?.textContent
+if (initial) {
+  try { acceptSnapshot(JSON.parse(initial)) } catch { /* fall back to the live request */ }
+}
+
 function loadGallery() {
   if (nearby.value) return
   nearby.value = true
   observer?.disconnect()
-  const initial = document.getElementById('bili-snapshot')?.textContent
-  if (initial) {
-    try { acceptSnapshot(JSON.parse(initial)) } catch { /* fall back to the live request */ }
-  }
   refreshGallery()
   window.addEventListener('online', refreshGallery)
   document.addEventListener('visibilitychange', refreshGallery)

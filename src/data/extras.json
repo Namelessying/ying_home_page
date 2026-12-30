@@ -48,14 +48,16 @@
   "shelves": [
     {
       "id": "notion",
-      "title": "友链与公开档案",
-      "badge": "FRIENDS · NOTION",
+      "title": "友链与书架",
+      "badge": "FRIENDS · LIBRARY",
       "badgeInk": "#4338ca",
       "badgeBg": "#e0e7ff",
       "items": [
-        { "title": "好友链接", "sub": "7位伙伴的博客与B站创作主页（站内专属页）", "url": "/friends/", "highlight": "friends", "internal": true },
-        { "title": "学习笔记", "sub": "《应用统计》等个人整理知识库", "url": "https://fancy-twine-71b.notion.site/namelessyingknowledge" },
-        { "title": "散漫想法", "sub": "闲暇之余写下的零散故事集", "url": "https://fancy-twine-71b.notion.site/yingdream" }
+        { "title": "好友链接", "sub": "7位伙伴的博客与B站创作主页（站内专属页）", "url": "/friends/", "highlight": "friends", "internal": true }
+      ],
+      "books": [
+        { "id": "notes", "title": "学习笔记", "sub": "课程笔记、习题与推导", "url": "/notes/", "internal": true },
+        { "id": "thoughts", "title": "散漫想法", "sub": "短篇故事、随笔和读后感", "url": "/thoughts/", "internal": true }
       ]
     },
     {

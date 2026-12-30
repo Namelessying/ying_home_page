@@ -62,8 +62,8 @@
 
 [data-theme="dark"] :is(.icon-btn, .social-link, .footer-icon-link) { color: var(--ink); }
 [data-theme="dark"] :is(.icon-btn, .social-link, .drawer-link, .drawer-action-btn, .font-opt,
-  .setting-switch, .now-playing, .track-row, .clock-mood, .quote-stage, .quote-next-btn, .skill-role, .portal-row,
-  .shelf-link, .mini-page, .mini-dock, .lightbox-dialog, .lightbox-foot, .lb-nav-btn, .lb-close-btn,
+  .setting-switch, .now-playing, .track-row, .clock-mood, .quote-stage, .quote-next-btn, .portal-row,
+  .shelf-link, .mini-dock, .lightbox-dialog, .lightbox-foot, .lb-nav-btn, .lb-close-btn,
   .pig-seal, .secret-capsule, .mmd-zoom-tag, .stage-live-chip, .vis-ticker-row,
   .vis-sheet-chip, .vis-split, .vis-xmas-reticle, .vis-xmas-pill, .vis-xmas-chip, .art-bubble, .tile-route, .portal-anim-badge) {
   background: var(--surface);
@@ -93,9 +93,6 @@
 }
 [data-theme="dark"] .clock-panel { background: linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--clock-accent) 20%, #152031)); }
 [data-theme="dark"] :is(.clock-kicker, .clock-mood, .clock-colon) { color: color-mix(in srgb, var(--clock-accent) 38%, white); }
-[data-theme="dark"] .skill-cell { background: var(--surface); }
-[data-theme="dark"] .skill-cell:hover { background: var(--raised); }
-[data-theme="dark"] :is(.skill-role, .skill-score) { color: color-mix(in srgb, var(--sk-ink) 40%, white); }
 [data-theme="dark"] .tag-pill:not(:hover) {
   background: color-mix(in srgb, var(--tag-ink) 26%, #172237);
   color: color-mix(in srgb, var(--tag-ink) 38%, white);
@@ -103,7 +100,7 @@
 [data-theme="dark"] .tile-kicker { color: color-mix(in srgb, var(--tile-ink, var(--teal)) 48%, white); }
 [data-theme="dark"] .vis-split-left { color: var(--ink-muted); }
 [data-theme="dark"] .art-bubble.is-reply { background: var(--teal-soft); }
-[data-theme="dark"] :is(.shelf-link.is-friends, .mini-page.is-friends-page) {
+[data-theme="dark"] .shelf-link.is-friends {
   background: linear-gradient(120deg, #46263f, #392942, #422e30);
   color: var(--miku-pink);
 }

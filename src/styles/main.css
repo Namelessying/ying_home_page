@@ -748,192 +748,6 @@ body.is-clear .restore-pill { opacity: 1; pointer-events: auto; transform: trans
 @keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 /* =========================================================================
-   Precision RPG / Studio Skill Matrix Panel (Replaces Ugly Polar Chart!)
-   ========================================================================= */
-.skill-panel {
-  margin-top: 20px;
-  padding: 22px 26px 24px;
-  border-radius: var(--radius-lg);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--card-shadow);
-}
-
-.skill-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-
-.skill-head-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.skill-title {
-  margin: 0;
-  font-size: 15.5px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.skill-kicker {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--teal);
-  background: var(--teal-soft);
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-}
-
-.skill-summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-muted);
-}
-
-.skill-avg-pill {
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-
-.skill-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.skill-cell {
-  padding: 13px 15px 14px;
-  border-radius: 14px;
-  background: var(--sk-bg, #f6f9fc);
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transition: background 0.18s ease, border-color 0.2s ease, transform 0.26s var(--ease-spring), box-shadow 0.22s ease;
-}
-
-.skill-cell:hover {
-  background: #ffffff;
-  border-color: var(--sk-ink, var(--teal));
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
-}
-
-.skill-row-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.skill-name-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.skill-name {
-  font-family: var(--font-display);
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.skill-role {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--sk-ink, var(--ink-muted));
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  white-space: nowrap;
-}
-
-.skill-score {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--sk-ink, var(--teal));
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
-
-.skill-score small {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-
-/* Precision Segmented Telemetry Gauge (Multi-Color Harmonized Palette) */
-.skill-bar-track {
-  position: relative;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.08);
-  overflow: hidden;
-}
-
-.skill-bar-fill {
-  position: relative;
-  height: 100%;
-  width: 0%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--sk-from, var(--teal)), var(--sk-to, var(--teal-bright)));
-  transition: width 1.15s var(--ease-out) var(--bar-delay, 0ms);
-  overflow: hidden;
-}
-
-.skill-panel.is-in .skill-bar-fill {
-  width: var(--target-w);
-}
-
-.skill-bar-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent 20%, rgba(255, 255, 255, 0.52) 50%, transparent 80%);
-  transform: translateX(-100%);
-  animation: barGlint 3.4s ease-in-out infinite;
-  animation-delay: var(--bar-delay, 0ms);
-}
-
-@keyframes barGlint {
-  0%, 60% { transform: translateX(-100%); }
-  100% { transform: translateX(140%); }
-}
-
-/* Crisp Calibration Tick Overlay */
-.skill-bar-ticks {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0 calc(10% - 1.5px),
-    rgba(255, 255, 255, 0.72) calc(10% - 1.5px) 10%
-  );
-  pointer-events: none;
-}
-
-/* =========================================================================
    Section 1: Sites Matrix (2×2 AI Tools + Full-Width Dark Obsidian Pineapple Mystery!)
    ========================================================================= */
 .sites-ai-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
@@ -1489,32 +1303,67 @@ body.is-clear .restore-pill { opacity: 1; pointer-events: auto; transform: trans
 .new-chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); color: var(--on-ink); background: var(--teal); }
 .tile-desc { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-muted); position: relative; z-index: 1; }
 
-/* Right Shelves + Animated Header Mini-Scenes (Floating Notion Cards + Live Interactive macOS Dock!) */
+/* Personal library */
+.library-shelf { flex: 0 0 auto; container-type: inline-size; scroll-margin-top: var(--topbar-offset); }
+/* An incoming #bookshelf link needs a stable target even during the reveal. */
+.library-shelf.reveal { transform: none; }
+.library-shelf .shelf-list { gap: 11px; }
+.reading-shelf { display: grid; grid-template-columns: minmax(0,1fr); gap: 11px; }
+.book-entry {
+  --book-ink: #395cad; --bloom: #b1d2ff; display: flex; align-items: center; justify-content: space-between;
+  border-radius: 16px; padding: 16px 19px; min-width: 0; position: relative; isolation: isolate; overflow: hidden;
+  background: var(--card-bg); border: 1px solid var(--card-border);
+}
+.book-thoughts { --book-ink: #7552ad; --bloom: #d4bdfa; }
+.book-entry::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse 69% 160% at 88% 90%,var(--bloom),transparent 96%); opacity: .47;
+}
+[data-theme="dark"] .book-entry::before { opacity: .22; }
+[data-theme="dark"] .book-entry { --book-ink: #a7ceff; }
+[data-theme="dark"] .book-thoughts { --book-ink: #dac0ff; }
+.book-copy { z-index: 1; }
+.book-eyebrow, .book-more { display: inline-flex; gap: 7px; align-items: center; color: var(--book-ink); }
+.book-eyebrow { font: 800 11px/1.4 var(--font-display); letter-spacing: .1em; }
+.book-copy h4 { font-size: 19px; line-height: 1.35; margin: 4px 0 3px; font-weight: 750; letter-spacing: -.02em; color: var(--ink); }
+.book-copy p { font-size: 13px; color: var(--ink-muted); margin: 0; }
+.book-more { margin-top: 14px; font-size: 13px; font-weight: 700; }
+.book-entry img { position: absolute; width: 47%; height: 89%; max-width: 232px; right: 2%; top: 5%; object-fit: contain; pointer-events: none; }
+.book-entry:focus-visible { outline: 3px solid var(--book-ink); outline-offset: -4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .book-entry img, .book-more svg { transition: transform .38s var(--ease-out); }
+  .book-entry:hover img { transform: translateY(-3px) rotate(-3deg) scale(1.04); }
+  .book-entry:hover .book-more svg { transform: translateX(4px); }
+}
+
+@container (min-width: 655px) {
+  .reading-shelf { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .book-entry img { width: 44%; right: 0; }
+}
+@container (max-width: 350px) {
+  .book-entry { padding: 13px 14px; }
+  .book-entry img { width: 42%; right: -1%; }
+  .book-more { margin-top: 10px; }
+  .book-copy p { font-size: 12px; }
+}
+@container (max-width: 265px) {
+  .book-copy p { max-width: 10em; text-wrap: balance; }
+}
+
+/* Friends, reading shelf and macOS tools */
 .right-shelves { display: flex; flex-direction: column; gap: 18px; min-width: 0; height: 100%; }
 .shelf-card { flex: 1; display: flex; flex-direction: column; padding: 18px 20px; border-radius: var(--radius-card); background: var(--card-bg); border: 1px solid var(--card-border); box-shadow: var(--card-shadow); }
 .shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
 .shelf-title { margin: 0; font-size: 15.5px; font-weight: 700; color: var(--ink); }
 .shelf-badge { font-family: var(--font-display); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--shelf-ink, var(--teal)); padding: 2px 9px; border-radius: var(--radius-pill); background: var(--shelf-bg, var(--teal-soft)); }
 
-/* Animated Mini-Strip in Notion & macOS Shelves */
+/* Dock preview */
 .shelf-visual-strip {
   height: 52px; margin-bottom: 12px; border-radius: 12px; padding: 6px 12px;
   background: linear-gradient(180deg, #f5f9fc 0%, #edf4f9 100%);
   border: 1px solid rgba(15, 23, 42, 0.055);
   display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow: hidden;
 }
-
-.notion-pages { display: flex; align-items: center; gap: 8px; }
-.mini-page {
-  padding: 4px 10px; border-radius: 7px; background: #ffffff; border: 1px solid rgba(15, 23, 42, 0.07);
-  font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--ink-soft);
-  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.05);
-  animation: pageBob 3.6s ease-in-out infinite;
-}
-.mini-page.is-friends-page { color: #be185d; background: #fff5f9; border-color: rgba(219, 39, 119, 0.24); }
-.mini-page:nth-child(2) { animation-delay: 0.6s; color: var(--teal); border-color: rgba(31, 138, 138, 0.2); }
-.mini-page:nth-child(3) { animation-delay: 1.2s; }
-@keyframes pageBob { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-3px); } }
 
 /* Interactive Mini macOS DockZoom Wave Strip (Two-Layer So Hover Never Interrupts Wave!) */
 .mini-dock {
@@ -2019,7 +1868,6 @@ body.is-locked .mascot-restore-tab {
 
 @media (max-width: 960px) {
   .topbar-clock { display: none; }
-  .skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .noir-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .mmd-cinema { grid-template-columns: minmax(0, 1fr); }
   .mmd-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
@@ -2070,8 +1918,7 @@ body.is-locked .mascot-restore-tab {
   .section-badge { padding: 8px 14px; border-radius: 16px; }
   .section-sep { display: none; }
 
-  .sites-ai-grid, .sites-arg-grid, .skill-grid, .mmd-stack, .sync-grid, .subpages-bento { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .skill-panel { padding: 18px; }
+  .sites-ai-grid, .sites-arg-grid, .mmd-stack, .sync-grid, .subpages-bento { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .noir-body { padding: 18px; }
   .tile-card.is-wide { flex-direction: column; align-items: flex-start; }
   .dream-portal-card { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 14px; }

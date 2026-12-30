@@ -75,7 +75,7 @@ export function versionedMedia() {
     },
     writeBundle({ dir }) {
       // Vite resolves srcset late, after transformIndexHtml. Rewrite the final HTML together.
-      for (const subpage of ['', 'friends', 'messageboard']) {
+      for (const subpage of ['', 'friends', 'messageboard', 'notes', 'thoughts']) {
         const file = join(dir, subpage, 'index.html')
         if (!existsSync(file)) continue
         const html = page(readFileSync(file, 'utf8'))
