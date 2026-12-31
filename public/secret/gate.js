@@ -94,7 +94,7 @@
   function enter() {
     if (input.value === secret) {
       input.value = ''
-      location.href = './easteregg.html'
+      location.href = '../secret/easteregg.html'
       return
     }
     input.value = ''
