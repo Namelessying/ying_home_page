@@ -9,6 +9,13 @@ import library from './api/library.js'
 function installLibrary(server) {
   server.middlewares.use((req, res, next) => {
     const path = req.url?.split('?')[0]
+    // In dev Vite's SPA fallback otherwise handles the directory in public/.
+    if (path === '/secret') {
+      res.writeHead(302, { Location: '/secret/' + req.url.slice(path.length) })
+      res.end()
+      return
+    }
+    if (path === '/secret/') req.url = '/secret/index.html' + req.url.slice(path.length)
     if (path === '/notes' || path === '/thoughts') req.url = path + '/' + req.url.slice(path.length)
     if (path !== '/api/library') return next()
     library(req, res).catch(next)
