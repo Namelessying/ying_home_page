@@ -18,9 +18,23 @@ test('both secret pages and all of their dependencies work under the original pu
       assert.ok(existsSync(new URL(name,root)), name)
     }
   }
-  assert.match(source('gate.js'), /location\.href = '\.\/easteregg\.html'/)
   assert.match(source('index.html'), /id="light-area"/)
   assert.match(source('index.html'), /class="panel-subtitle"[^>]*>输入“[^”]+”/)
+})
+
+test('the entry script and destination resolve on both hosted URLs and on disk', () => {
+  const script = source('index.html').match(/<script src="([^"]+)"/)[1]
+  const destination = source('gate.js').match(/location\.href = '([^']+)'/)[1]
+  const hosted = new URL('https://example.org/secret/')
+  for (const [entry, folder] of [
+    ['https://example.org/secret', hosted],
+    ['https://example.org/secret/?from=home', hosted],
+    ['https://example.org/secret/index.html', hosted],
+    [new URL('index.html', root), root]
+  ]) {
+    assert.equal(new URL(script, entry).href, new URL('gate.js', folder).href)
+    assert.equal(new URL(destination, entry).href, new URL('easteregg.html', folder).href)
+  }
 })
 
 test('the Bund uses the uncropped 16:9 original with a separate interaction layer', () => {
