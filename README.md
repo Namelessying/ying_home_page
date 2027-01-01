@@ -1,6 +1,6 @@
 # 流殇晓萤_｜Namelessying 个人主页（v4）
 
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
 > 线上主站：[https://www.namelessying.xin](https://www.namelessying.xin)
 > 基于 `Vue 3 + Vite 5` 轻量化重构，保留「鸦江初音动态花海」纯赏首屏，搭配清透白雾吸顶导航、关于我与「萤火与鲸」互动夜景、`namelessying.xin`实用AI工具与互动解谜网站列表、B站自动同步MMD展映、轻音乐八音盒与macOS开源小工具台。
@@ -164,7 +164,7 @@ npm run sync:bilibili
 
 ## 许可证
 
-本站的原创代码和项目文档采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。授权范围不含音乐、视频、壁纸、头像、字体、图标、商标、第三方代码和外部平台数据。素材来源见下方署名。
+本站的原创代码和项目文档采用 [MIT + No Capture License (MITNC-1.1)](LICENSE)。授权范围不含音乐、视频、壁纸、头像、字体、图标、商标、第三方代码和外部平台数据。素材来源见下方署名。
 
 ## 致谢与资源署名
 
